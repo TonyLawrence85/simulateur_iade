@@ -423,13 +423,21 @@ module Iade
                montant: BigDecimal(montant.to_s), detail: "Prime mensuelle fixe")
     end
 
+    # Les retenues d'absence réduisent le brut (comme sur le bulletin imprimé) — elles ne
+    # sont PAS des cotisations salariales, donc `type: :absence`, pas `:deduction` (voir
+    # compute_totals et absence_retenues_total).
     def add_retenues_absence
       return unless absence_jours?
 
       calc = Iade::AbsencesCalculator.new(**absence_calc_args)
       calc.retenues.each do |r|
-        add_deduction(code: r[:code], label: r[:label], montant: r[:montant], detail: r[:detail])
+        add_line(code: r[:code], label: r[:label], category: :absence, montant: r[:montant],
+                 detail: r[:detail], type: :absence)
       end
+    end
+
+    def absence_retenues_total
+      @lines.select { |l| l[:type] == :absence }.sum { |l| l[:montant] }
     end
 
     def absence_jours?
@@ -447,7 +455,7 @@ module Iade
         ir: line_montant("BR0"), nbi: line_montant("KB1"),
         ir_nbi: line_montant("KR0"), ks1: line_montant("KS1"),
         iss: line_montant("IS1"), veil: line_montant("LP1"),
-        iade: line_montant("LPN"), dtc: line_montant("DTC"),
+        iade: line_montant("LPN"), dtc: line_montant("DTC"), iba: line_montant("IBA"),
         brut_total: @brut_lines_total, jours_calendaires: jours_calendaires_du_mois }
     end
 
@@ -470,10 +478,11 @@ module Iade
 
     def add_retraite_cnracl # rubocop:disable Metrics/MethodLength
       assiette_cnracl = tib_montant + (@cti_montant || Iade::AutoPrimesCalculator.cti(quotite))
+      assiette_cnracl -= line_montant("30A")
 
       add_deduction(code: "RCN", label: "CNRACL RETRAITE",
                     montant: Iade::CotisationsCalculator.cnracl(assiette: assiette_cnracl),
-                    detail: "11,10% × (TIB + CTI)")
+                    detail: "11,10% × (TIB + CTI − retenue carence)")
 
       if nbi_points.positive?
         nbi_m = Iade::NbiCalculator.new(points: nbi_points).montant
@@ -504,7 +513,7 @@ module Iade
       add_retenues_absence
       add_retraite_principale
 
-      base_csg = Iade::CotisationsCalculator.base_csg(montant: @brut_lines_total)
+      base_csg = Iade::CotisationsCalculator.base_csg(montant: @brut_lines_total - absence_retenues_total)
 
       @ucb_montant = Iade::CotisationsCalculator.csg_crds(base_csg: base_csg)
       add_deduction(code: "UCB", label: "C.S.G. ET R.D.S.", montant: @ucb_montant, detail: "2,90%")
@@ -575,10 +584,12 @@ module Iade
     # Chaîne fiche corrective codeur 17/08/2026 :
     # BRUT - cotisations = NET SOCIAL ; NET SOCIAL + WT1 - XRN = NET AVANT PAS.
     # WT1/XRN n'entrent ni dans le brut, ni dans les cotisations, ni dans l'assiette Q60.
+    # Le brut imprimé sur le bulletin est net des retenues d'absence (elles ne sont pas des
+    # cotisations) — cf. add_retenues_absence / absence_retenues_total.
     def compute_totals
       deduct_lines = @lines.select { |l| l[:type] == :deduction }
 
-      @brut_total        = @brut_lines_total
+      @brut_total        = @brut_lines_total - absence_retenues_total
       @cotisations_total = deduct_lines.sum { |l| l[:montant] }
       @net_social        = @brut_total - @cotisations_total
 

@@ -2,7 +2,7 @@
 
 module Iade
   # Calcule la prochaine évolution de carrière IADE.
-  # Durées indicatives (Décret n° 2012-1483) — arrondies à l'année.
+  # Durées indicatives (Décret n° 2017-984) — arrondies à l'année.
   class CarriereCalculator
     Result = Struct.new(
       :echelon_actuel, :im_actuel, :tib_actuel,

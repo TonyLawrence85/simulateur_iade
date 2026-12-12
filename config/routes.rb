@@ -9,6 +9,9 @@ Rails.application.routes.draw do
     root "pages#home"
   end
 
+  get "mentions-legales", to: "pages#mentions_legales", as: :mentions_legales
+  get "politique-de-confidentialite", to: "pages#politique_confidentialite", as: :politique_confidentialite
+
   resources :simulations, param: :token, only: [:index, :new, :create, :show] do
     member do
       get  :compare
@@ -18,6 +21,7 @@ Rails.application.routes.draw do
     collection do
       get  :tib_preview
       post :extract_bulletin
+      post :preview
     end
   end
 

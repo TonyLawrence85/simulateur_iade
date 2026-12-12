@@ -40,9 +40,6 @@ export default class extends Controller {
     { max: 534, tarif: 5.28 }, { max: 642, tarif: 6.26 }, { max: null, tarif: 7.36 }
   ]
 
-  // Tarifs Navigo annuels Île-de-France Mobilités 2026 — cf. WT1_ZONES_TABLE côté serveur.
-  WT1_ZONES = { "1-5": 998.80, "2-3": 976.80, "3-4": 950.40, "4-5": 928.40 }
-
   GRILLE = {
     grade1:    { 1:450, 2:478, 3:506, 4:534, 5:563, 6:593, 7:624, 8:656, 9:690, 10:727 },
     grade2:    { 1:558, 2:582, 3:615, 4:648, 5:681, 6:714, 7:743, 8:769 },
@@ -54,7 +51,7 @@ export default class extends Controller {
 
   MAX_ECHELON = { grade1: 10, grade2: 8, as_grade1: 11, as_grade2: 11, ide_grade1: 10, ide_grade2: 8 }
 
-  // Durée minimale en mois par échelon avant avancement (Décret n° 2012-1483) — miroir de CarriereCalculator
+  // Durée minimale en mois par échelon avant avancement (Décret n° 2017-984) — miroir de CarriereCalculator
   DUREES = {
     grade1:     { 1:12, 2:24, 3:24, 4:24, 5:24, 6:24, 7:24, 8:36, 9:48, 10:null },
     grade2:     { 1:12, 2:24, 3:24, 4:24, 5:30, 6:36, 7:48, 8:null },
@@ -82,10 +79,12 @@ export default class extends Controller {
 
   // ── Lifecycle ─────────────────────────────────────────────────
   connect() {
+    this._previewSeq = 0
     this._render(this.currentStepValue)
     this.updateDates()
     this._initGradeOptions()
     this.updateTib()
+    this.updateIr()
     this.updateProgress()
     this.absenceCardTargets.forEach(card => this._syncAbsenceCard(card))
     this.updateAbsences()
@@ -550,254 +549,173 @@ export default class extends Controller {
   }
 
   // ── SIDEBAR TEMPS RÉEL ────────────────────────────────────────
+  // Un seul moteur de calcul (Iade::PayslipCalculator, appel serveur) pour le panneau live
+  // et pour le résultat final : évite toute divergence entre les deux (fiche corrective
+  // codeur, lot 1 — ex. écart de 77,40 € causé par un RAFP/VR7 recalculé différemment ici).
+  // Debounce + garde anti-réponse-périmée (seq) : une frappe récente invalide les réponses
+  // encore en vol d'une requête antérieure.
   updateSidebar() {
-    const grade    = this._fv("grade")    || "grade1"
-    const echelon  = parseInt(this._fv("echelon")) || 1
-    const quotite  = parseFloat(this._fv("quotite")) || 1.0
-    const statut   = this._fv("statut")   || "titulaire"
-    const dept     = this._fv("departement_code") || "75"
-    const nbiPts   = parseInt(this._fv("nbi_points")) || 0
-    const nbEnf    = parseInt(this._fv("nb_enfants_sft")) || 0
-    const alternee = this._fv("garde_alternee") === "true"
-    const tausPas  = parseFloat(this._fv("taux_pas")) || 0
-    const mutuelle = parseFloat(this._fv("mutuelle")) || 0
-    const hNuit    = parseFloat(this._fv("heures_nuit")) || 0
-    const hDim     = parseFloat(this._fv("heures_dimanche")) || 0
-    const hFerie   = parseFloat(this._fv("heures_ferie")) || 0
-    const hJw0Regul = parseFloat(this._fv("jw0_regul_heures")) || 0
-    const cumulHsAnt = parseFloat(this._fv("cumul_hs_brut_anterieur")) || 0
-    const hsM2Nuit     = parseFloat(this._fv("hs_m2_nuit")) || 0
-    const hsM2Dimanche = parseFloat(this._fv("hs_m2_dimanche")) || 0
-    const hsM2Ferie    = parseFloat(this._fv("hs_m2_ferie")) || 0
-    const hsM2Jour     = parseFloat(this._fv("hs_m2_jour")) || 0
-    const tp7Heures    = parseFloat(this._fv("tp7_heures")) || 0
-    const tp8Heures    = parseFloat(this._fv("tp8_heures")) || 0
-    const mPsr     = parseFloat(this._fv("montant_psr")) || 0
-    const jAbsPsr  = parseInt(this._fv("jours_absence_psr")) || 0
-    const mLsu     = parseFloat(this._fv("montant_lsu")) || 0
-    const mDiv     = parseFloat(this._fv("montant_primes_diverses")) || 0
-    const ft1Mode  = this._fv("ft1_mode") || "semaines"
-    const ft1Semaines = parseInt(this._fv("ft1_semaines")) || 0
-    const ft1Montant  = parseFloat(this._fv("ft1_montant")) || 0
-    const ft9Actif    = this._fv("ft9_actif") === "1"
-    const ft9Montant  = parseFloat(this._fv("ft9_montant")) || 190
-    const nbGardes    = parseFloat(this._fv("nb_gardes")) || 0
-    const hGarde      = parseFloat(this._fv("heures_par_garde")) || 4
-    const heuresWeekendGarde = parseFloat(this._fv("heures_weekend_garde")) || 0
-    const { carence: joursCarence = 0, cmo90: joursCmo90 = 0, cmo50: joursCmo50 = 0 } = this._absenceTotals || {}
-    const typeNavigo      = this._fv("type_navigo") || "mensuel"
-    const wt1Abonnement   = this._fv("wt1_a_abonnement") || "non"
-    const wt1Zones        = this._fv("wt1_zones") || ""
-    const wt1NuitEligible = this._fv("wt1_nuit_eligible") || "non"
-    const heureDebut      = this._fv("heure_debut_service") || "07:36"
-    const isNuit = wt1NuitEligible === "oui" ? true
-      : wt1NuitEligible === "non" ? false
-      : heureDebut.slice(0, 5) >= "19:00"
-    // tarif_annuel_ref = table_navigo_annee[zones] — référence unique quel que soit le pass
-    // (annuel/mois/semaine) ; "autre abonnement" utilise le montant mensuel saisi directement.
-    const tarifAnnuelRef = this.WT1_ZONES[wt1Zones] || (parseFloat(this._fv("navigo_montant_annuel")) || 0)
-    const wt1Base = (typeNavigo !== "autre" && tarifAnnuelRef > 0)
-      ? tarifAnnuelRef / 12
-      : (parseFloat(this._fv("wt1_montant")) || 0)
-    const simulateFmd  = this._fv("simulate_fmd") === "1"
-    const fmdJours     = parseInt(this._fv("fmd_jours_annee")) || 0
-    const moisPaie     = this._fv("mois_paie") || ""
-    const moisNum      = parseInt(moisPaie.slice(-2)) || 0
+    clearTimeout(this._previewTimer)
+    this._previewTimer = setTimeout(() => this._fetchPreview(), 350)
 
-    // ── Traitements fixes ──
-    const profession = this._fv("profession") || "iade"
-    const im  = this.GRILLE[grade]?.[echelon] || 0
-    const tib = im * this.VALEUR_POINT * quotite
-    const cti = this.CTI_POINTS * this.VALEUR_POINT * quotite
-    // Prime Veil : IADE + IDE. Prime IADE (LPN) : IADE uniquement.
-    const veil = (profession === "iade" || profession === "ide") ? this.PRIME_VEIL * quotite : 0
-    const iade = profession === "iade" ? this.PRIME_IADE * quotite : 0
-    const iba  = statut === "contractuel" ? 0 : (389 * quotite / 12)
+    // Carrière (prochain échelon) : indépendante du moteur de paie, mise à jour immédiate.
+    const grade   = this._fv("grade")   || "grade1"
+    const echelon = parseInt(this._fv("echelon")) || 1
+    const quotite = parseFloat(this._fv("quotite")) || 1.0
+    const dept    = this._fv("departement_code") || "75"
+    const tauxIr  = this.IR_TAUX[this.IR_ZONES[dept] || 3] || 0
+    this.updateCarriere(grade, echelon, quotite, tauxIr)
+  }
 
-    const zone   = this.IR_ZONES[dept] || 3
-    const tauxIr = this.IR_TAUX[zone] || 0
-    const ir     = tib * tauxIr
-    const irNbi  = (nbiPts * this.VALEUR_POINT * quotite) * tauxIr
-    const nbi    = nbiPts * this.VALEUR_POINT * quotite
-    const iss    = (13 / 1900) * 12 * (tib + ir)
-    const sft    = this._calcSft(nbEnf, tib, alternee)
+  async _fetchPreview() {
+    if (!this.hasFormTarget) return
 
-    // ── Planning ──
-    const baseH    = (tib + ir) * 12 / 1820
-    const jma      = baseH * 0.25 * hNuit
-    const dimjf    = (hDim + hFerie + hJw0Regul) * 7.50
-    const hsNuitDetail  = this._calcHeuresSupM2(baseH, hsM2Nuit + nbGardes * hGarde, hsM2Dimanche, hsM2Ferie, hsM2Jour)
-    const greffeMontant = this._tronquerTaux(baseH * 2.52) * tp7Heures + this._tronquerTaux(baseH * 2.10) * tp8Heures
-    const hsSupMontant  = hsNuitDetail.nuit + hsNuitDetail.autres
-    const hsTotal  = hsSupMontant + greffeMontant
-    const tauxHsN  = this._tronquerTaux(baseH * 2.52)
-    const gardes   = heuresWeekendGarde * tauxHsN
-    // Part exonérée fiscalement (IT5/IT7/DHN/IT8/TP7/TP8/GAR) — sert uniquement à la base
-    // Q60, jamais au net avant PAS (Complément simulateur PAS §1)
-    const hsExonereesBrut = hsNuitDetail.nuit + hsNuitDetail.autres + greffeMontant + gardes
-
-    // ── Primes variables ──
-    const pertePsr = jAbsPsr > 0 ? mPsr * jAbsPsr / 140 : 0
-    const psr      = Math.max(0, mPsr - pertePsr)
-    const lsu      = mLsu
-    const div      = mDiv
-    const ft1      = ft1Mode === "montant" ? ft1Montant : ft1Semaines * 54
-    const ft9      = ft9Actif ? ft9Montant : 0
-
-    // ── Transport (WT1) — remboursement hors brut, ajouté après le net social ──
-    const totalAbsence = joursCarence + joursCmo90 + joursCmo50
-    let wt1 = 0
-    if (wt1Abonnement !== "non" && wt1Base > 0 && totalAbsence <= 60) {
-      wt1 = wt1Base * (isNuit ? 1.0 : 0.75)
-      if (quotite < 0.5) wt1 /= 2
+    const seq = ++this._previewSeq
+    let result
+    try {
+      // form_with (non-local) ne rend pas de champ authenticity_token statique : Turbo
+      // l'injecte lui-même via ce header au submit. Un fetch direct doit faire pareil.
+      const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content
+      const response = await fetch("/simulations/preview", {
+        method: "POST",
+        body: new FormData(this.formTarget),
+        headers: { Accept: "application/json", "X-CSRF-Token": csrfToken }
+      })
+      result = await response.json()
+    } catch {
+      return // réseau indisponible : on garde le dernier état affiché
     }
+    if (seq !== this._previewSeq) return // réponse périmée, une frappe plus récente a eu lieu
 
-    // ── Restauration de nuit (XRN) — retenue nette, hors cotisations sociales ──
-    const xrnEligible = this._fv("xrn_eligible") === "oui"
-    const xrnNbNuits   = parseInt(this._fv("xrn_nb_nuits")) || 0
-    const xrn = xrnEligible ? xrnNbNuits * 2.40 : 0
-    if (this.hasXrnInfoDisplayTarget) {
-      this.xrnInfoDisplayTarget.value = (xrnEligible && xrnNbNuits > 0)
-        ? `Ticket ${this.fmt((xrnNbNuits * 6.00).toFixed(2))} € (dont employeur ${this.fmt((xrnNbNuits * 3.60).toFixed(2))} €)`
-        : "—"
-    }
+    this._renderPreview(result)
+  }
 
-    // ── Self de jour — coût informatif uniquement, jamais déduit du net ──
-    const selfEligible = this._fv("self_repas_eligible") === "oui"
-    const selfNbRepas   = parseInt(this._fv("self_nb_repas")) || 0
-    const selfTarif = this._tarifSelf(im)
-    const selfCout   = selfEligible ? selfNbRepas * selfTarif : 0
-    if (this.hasSelfDisplayTarget) {
-      this.selfDisplayTarget.value = (selfEligible && selfNbRepas > 0)
-        ? `${this.fmt(selfTarif.toFixed(2))} € / repas → ${this.fmt(selfCout.toFixed(2))} € (informatif)`
-        : "—"
-    }
+  _renderPreview(result) {
+    const byCode = {}
+    ;(result.lines || []).forEach(l => { byCode[l.code] = (byCode[l.code] || 0) + l.montant })
+    const amt = (...codes) => codes.reduce((sum, c) => sum + (byCode[c] || 0), 0)
 
-    // ── FMD (versé oct./nov. seulement) ──
-    let fmd = 0
-    if (simulateFmd && fmdJours >= 30 && (moisNum === 10 || moisNum === 11)) {
-      if (fmdJours < 60)       fmd = 100
-      else if (fmdJours < 100) fmd = 200
-      else                     fmd = 300
-    }
+    this._sbAmt("tib",  amt("BT0"))
+    this._sbAmt("cti",  amt("CW1"))
+    this._sbAmt("veil", amt("LP1"))
+    this._sbAmt("iade", amt("LPN"))
+    const iba = Math.abs(amt("IBA"))
+    this._sbNeg("iba", iba, iba > 0)
+    this._sbAmt("ir",  amt("BR0"))
+    this._sbAmt("iss", amt("IS1"))
 
-    // ── Brut (WT1/XRN exclus : hors brut, hors cotisations — fiche corrective codeur 17/08/2026) ──
-    const brut = tib + cti + veil + iade - iba + ir + nbi + irNbi + iss + sft +
-                 jma + dimjf + hsTotal + gardes + psr + lsu + div + ft1 + ft9 + fmd
+    const nbi = amt("KB1")
+    this._sbLineShow("nbi", nbi > 0); if (nbi > 0) this._sbAmt("nbi", nbi)
 
-    // ── Absences (retenues approchées — détail exact sur bulletin) ──
-    const { clmCldPlein = 0, clmCldDemi = 0, anr = 0, joursCalendaires = 30 } = this._absenceTotals || {}
-    const retCarence  = joursCarence > 0 ? (tib + cti) * joursCarence / 30 : 0
-    const retCmo90    = joursCmo90   > 0 ? (tib + cti) * 0.10 * joursCmo90 / 30 : 0
-    const retCmo50    = joursCmo50   > 0 ? (tib + cti) * 0.50 * joursCmo50 / 30 : 0
-    const clmCldJours = clmCldPlein + clmCldDemi
-    const retClmCld   = clmCldJours > 0
-      ? (iss + veil + iade) * clmCldJours / 30 + (tib + cti + ir) * 0.50 * clmCldDemi / 30
-      : 0
-    const retAnr      = anr > 0 ? brut * anr / joursCalendaires : 0
-    const retAbsTotal = retCarence + retCmo90 + retCmo50 + retClmCld + retAnr
+    const sft = amt("CS0")
+    this._sbLineShow("sft", sft > 0); if (sft > 0) this._sbAmt("sft", sft)
 
-    // ── Cotisations estimées ──
-    let cnracl = 0, rafp = 0
-    if (statut !== "contractuel") {
-      cnracl = 0.111 * (tib + cti)
-      if (nbiPts > 0) cnracl += 0.111 * nbi
-      const primesApresIba = Math.max(0, cti + veil + iade - iba + iss + jma + dimjf + hsTotal + psr + lsu + div + ft1 + ft9)
-      const plafondRafp    = tib * 12 * 0.20
-      rafp = Math.min(primesApresIba, plafondRafp) * 0.05
-    } else {
-      cnracl = 0.0401 * (tib + cti + brut)
-    }
-    const baseCsg  = brut * this.ABATTEMENT_FRAIS_PRO
-    const ucbMontant = baseCsg * 0.029
-    // Exonération fiscale des heures sup plafonnée à 7 500 €/an (art. 81 quater CGI) — pool
-    // commun à UC8 et à la base Q60 (Complément simulateur PAS §1)
-    const reliquatHs      = Math.max(0, 7500 - cumulHsAnt)
-    const hsExonereesEffectif = Math.min(hsExonereesBrut, reliquatHs)
-    // UC8 : donnée fiscale (base Q60 uniquement), jamais une retenue réelle sur le net avant PAS.
-    // Gardé par le brut HS/gardes réel (régime VR7), assiette = part encore exonérée (plafonnée),
-    // même abattement 98,25% que UCB/UCX avant application du taux 6,80%.
-    const hsGardes   = hsSupMontant + gardes
-    const uc8Montant = hsGardes > 0 ? hsExonereesEffectif * this.ABATTEMENT_FRAIS_PRO * 0.068 : 0
-    const csgTotal   = baseCsg * (0.029 + 0.068)
-    const totalAv    = cnracl + rafp + csgTotal
-    const netSocial  = brut - totalAv - retAbsTotal
-    const baseQ60    = netSocial + ucbMontant + uc8Montant - hsExonereesEffectif
-    const pas        = baseQ60 * (tausPas / 100)
-    // Net avant PAS : net social + WT1 (remb. transport) − XRN (retenue restau. nuit)
-    const netAvPas   = netSocial + wt1 - xrn
-    const net        = netAvPas - pas - mutuelle
-
-    // ── Mise à jour du DOM ──
-    this._sbAmt("tib",    tib)
-    this._sbAmt("cti",    cti)
-    this._sbAmt("veil",   veil)
-    this._sbAmt("iade",   iade)
-    this._sbNeg("iba",    iba,    statut !== "contractuel")
-    this._sbAmt("ir",     ir)
-    this._sbAmt("iss",    iss)
-
-    if (nbiPts > 0) {
-      this._sbAmt("nbi", nbi)
-      this._sbLineShow("nbi", true)
-    } else {
-      this._sbLineShow("nbi", false)
-    }
-
-    if (nbEnf > 0 && sft > 0) {
-      this._sbAmt("sft", sft)
-      this._sbLineShow("sft", true)
-    } else {
-      this._sbLineShow("sft", false)
-    }
-
-    const hasPlanning = jma > 0 || dimjf > 0 || hsTotal > 0 || gardes > 0
-    this._sbLineShow("planning", hasPlanning)
+    const jma = amt("JMA")
+    const dimjf = amt("JW0")
+    const hs = amt("IT5", "IT7", "DHN", "IT8", "TP7", "TP8")
+    const gardes = amt("GAR")
+    this._sbLineShow("planning", jma > 0 || dimjf > 0 || hs > 0 || gardes > 0)
     this._sbLineShow("jma",    jma    > 0); if (jma    > 0) this._sbAmt("jma",    jma)
     this._sbLineShow("dimjf",  dimjf  > 0); if (dimjf  > 0) this._sbAmt("dimjf",  dimjf)
-    this._sbLineShow("hs",     hsTotal > 0); if (hsTotal > 0) this._sbAmt("hs",   hsTotal)
+    this._sbLineShow("hs",     hs     > 0); if (hs     > 0) this._sbAmt("hs",     hs)
     this._sbLineShow("gardes", gardes > 0); if (gardes > 0) this._sbAmt("gardes", gardes)
 
-    const hasPrimesVar = psr > 0 || lsu > 0 || div > 0 || ft1 > 0 || ft9 > 0
-    this._sbLineShow("primes-var", hasPrimesVar)
+    const psr = amt("PSR"), lsu = amt("LSU"), div = amt("DIV"), ft1 = amt("FT1"), ft9 = amt("FT9")
+    this._sbLineShow("primes-var", psr > 0 || lsu > 0 || div > 0 || ft1 > 0 || ft9 > 0)
     this._sbLineShow("psr", psr > 0); if (psr > 0) this._sbAmt("psr", psr)
     this._sbLineShow("lsu", lsu > 0); if (lsu > 0) this._sbAmt("lsu", lsu)
     this._sbLineShow("div", div > 0); if (div > 0) this._sbAmt("div", div)
     this._sbLineShow("ft1", ft1 > 0); if (ft1 > 0) this._sbAmt("ft1", ft1)
     this._sbLineShow("ft9", ft9 > 0); if (ft9 > 0) this._sbAmt("ft9", ft9)
 
+    const fmd = amt("FMD")
     this._sbLineShow("fmd", fmd > 0); if (fmd > 0) this._sbAmt("fmd", fmd)
 
-    if (this.hasWt1DisplayTarget) {
-      const nspVariante = (wt1NuitEligible === "nsp" && wt1 > 0)
-        ? ` — variante 100% : ${this.fmt((wt1 / (isNuit ? 1.0 : 0.75) * 1.0).toFixed(2))} €`
-        : ""
-      this.wt1DisplayTarget.value = wt1 > 0
-        ? `${this.fmt(wt1.toFixed(2))} € (${isNuit ? "100% nuit" : "75% jour"}${quotite < 0.5 ? " ÷2" : ""})${nspVariante}`
-        : totalAbsence > 60 ? "0 € (>60j absence)" : "—"
-    }
+    this._renderWt1Display(amt("WT1"))
+    this._renderXrnInfo()
+    this._renderSelfInfo()
 
-    const hasAbsences = retAbsTotal > 0
-    this._sbLineShow("absences", hasAbsences)
-    this._sbLineShow("carence", retCarence > 0); if (retCarence > 0) this._sbNeg("carence", retCarence, true)
-    this._sbLineShow("cmo90",   retCmo90   > 0); if (retCmo90   > 0) this._sbNeg("cmo90",   retCmo90,   true)
-    this._sbLineShow("cmo50",   retCmo50   > 0); if (retCmo50   > 0) this._sbNeg("cmo50",   retCmo50,   true)
-    this._sbLineShow("clmcld",  retClmCld  > 0); if (retClmCld  > 0) this._sbNeg("clmcld",  retClmCld,  true)
-    this._sbLineShow("anr",     retAnr     > 0); if (retAnr     > 0) this._sbNeg("anr",     retAnr,     true)
+    const carence = amt("30A", "30B", "30C", "30G", "30F", "30K")
+    const cmo90   = amt("07C", "07L", "07A", "07E")
+    const cmo50   = amt("50C", "50L")
+    const clmcld  = amt("CLR", "CLRN", "CL5", "CL5I")
+    const anr     = amt("ANR")
+    this._sbLineShow("absences", carence > 0 || cmo90 > 0 || cmo50 > 0 || clmcld > 0 || anr > 0)
+    this._sbLineShow("carence", carence > 0); if (carence > 0) this._sbNeg("carence", carence, true)
+    this._sbLineShow("cmo90",   cmo90   > 0); if (cmo90   > 0) this._sbNeg("cmo90",   cmo90,   true)
+    this._sbLineShow("cmo50",   cmo50   > 0); if (cmo50   > 0) this._sbNeg("cmo50",   cmo50,   true)
+    this._sbLineShow("clmcld",  clmcld  > 0); if (clmcld  > 0) this._sbNeg("clmcld",  clmcld,  true)
+    this._sbLineShow("anr",     anr     > 0); if (anr     > 0) this._sbNeg("anr",     anr,     true)
 
-    this._sbTotal("brut",       brut)
-    this._sbNeg("cnracl",       cnracl + rafp, true)
-    this._sbNeg("csg",          csgTotal,      true)
-    this._sbNeg("pas",          pas,           tausPas > 0)
-    this._sbTotal("net-social", netSocial)
+    const cnracl = amt("RCN", "RCB", "RAF")
+    const csg    = amt("UCB", "UCX")
+    const pas    = amt("Q60")
+    const wt1    = amt("WT1")
+    const xrn    = Math.abs(amt("XRN"))
+
+    this._sbTotal("brut",       result.brut_total || 0)
+    this._sbNeg("cnracl",       cnracl, cnracl > 0.005)
+    this._sbNeg("csg",          csg,    csg    > 0.005)
+    this._sbNeg("pas",          pas,    pas    > 0.005)
+    this._sbTotal("net-social", result.net_social || 0)
 
     this._sbLineShow("hors-brut", wt1 > 0 || xrn > 0)
     this._sbLineShow("wt1", wt1 > 0); if (wt1 > 0) this._sbAmt("wt1", wt1)
     this._sbLineShow("xrn", xrn > 0); if (xrn > 0) this._sbNeg("xrn", xrn, true)
 
-    this._sbTotal("net", net)
+    this._sbTotal("net", result.net_paye || 0)
+  }
 
-    this.updateCarriere(grade, echelon, quotite, tauxIr)
+  // Texte descriptif du remboursement transport (WT1) — le montant vient du moteur serveur,
+  // seule la mise en forme (variante 100%/75%, message >60j d'absence) reste locale.
+  _renderWt1Display(wt1) {
+    if (!this.hasWt1DisplayTarget) return
+
+    const quotite = parseFloat(this._fv("quotite")) || 1.0
+    const wt1NuitEligible = this._fv("wt1_nuit_eligible") || "non"
+    const heureDebut = this._fv("heure_debut_service") || "07:36"
+    const isNuit = wt1NuitEligible === "oui" ? true
+      : wt1NuitEligible === "non" ? false
+      : heureDebut.slice(0, 5) >= "19:00"
+    const { carence: joursCarence = 0, cmo90: joursCmo90 = 0, cmo50: joursCmo50 = 0 } = this._absenceTotals || {}
+    const totalAbsence = joursCarence + joursCmo90 + joursCmo50
+
+    const nspVariante = (wt1NuitEligible === "nsp" && wt1 > 0)
+      ? ` — variante 100% : ${this.fmt((wt1 / (isNuit ? 1.0 : 0.75)).toFixed(2))} €`
+      : ""
+    this.wt1DisplayTarget.value = wt1 > 0
+      ? `${this.fmt(wt1.toFixed(2))} € (${isNuit ? "100% nuit" : "75% jour"}${quotite < 0.5 ? " ÷2" : ""})${nspVariante}`
+      : totalAbsence > 60 ? "0 € (>60j absence)" : "—"
+  }
+
+  // Restauration de nuit (XRN) : ticket + participation employeur, purement informatif,
+  // jamais une ligne de paie — cf. add_xrn (retenue nette, elle, vient du moteur serveur).
+  _renderXrnInfo() {
+    if (!this.hasXrnInfoDisplayTarget) return
+
+    const xrnEligible = this._fv("xrn_eligible") === "oui"
+    const xrnNbNuits = parseInt(this._fv("xrn_nb_nuits")) || 0
+    this.xrnInfoDisplayTarget.value = (xrnEligible && xrnNbNuits > 0)
+      ? `Ticket ${this.fmt((xrnNbNuits * 6.00).toFixed(2))} € (dont employeur ${this.fmt((xrnNbNuits * 3.60).toFixed(2))} €)`
+      : "—"
+  }
+
+  // Self de jour : coût informatif uniquement, jamais déduit du net (dispositif séparé, sans
+  // ligne de paie dans ce moteur) — cf. commentaire SELF_TARIFS.
+  _renderSelfInfo() {
+    if (!this.hasSelfDisplayTarget) return
+
+    const grade   = this._fv("grade")   || "grade1"
+    const echelon = parseInt(this._fv("echelon")) || 1
+    const im = this.GRILLE[grade]?.[echelon] || 0
+    const selfEligible = this._fv("self_repas_eligible") === "oui"
+    const selfNbRepas = parseInt(this._fv("self_nb_repas")) || 0
+    const selfTarif = this._tarifSelf(im)
+    const selfCout = selfEligible ? selfNbRepas * selfTarif : 0
+
+    this.selfDisplayTarget.value = (selfEligible && selfNbRepas > 0)
+      ? `${this.fmt(selfTarif.toFixed(2))} € / repas → ${this.fmt(selfCout.toFixed(2))} € (informatif)`
+      : "—"
   }
 
   // ── Carrière — prochain échelon (étape 6) ───────────────────────
@@ -1037,28 +955,6 @@ export default class extends Controller {
     else if (nb === 2) sft = Math.max(73.04, 10.67 + tib * 0.03)
     else if (nb >= 3)  sft = Math.max(181.56 + (nb-3)*129.10, 15.24 + tib*0.08 + (nb-3)*(4.57 + tib*0.06))
     return alternee && sft > 0 ? sft / 2 : sft
-  }
-
-  // Contingent de 20h dédié aux heures sup de NUIT uniquement (IT7 jusqu'à 20h, DHN
-  // au-delà, même taux que IT7). Dimanche/férié/jour sont payés directement, hors
-  // contingent, à leur propre taux. Miroir de HeuresSupM2Calculator (fiche corrective
-  // codeur IT7/DHN du 17/08/2026).
-  _calcHeuresSupM2(baseH, hNuit, hDimanche, hFerie, hJour) {
-    const tauxNuit  = this._tronquerTaux(baseH * 2.52)
-    const tauxDimJf = this._tronquerTaux(baseH * 2.10)
-    const tauxJour  = this._tronquerTaux(baseH * 1.26)
-
-    const it7h = Math.min(hNuit, 20)
-    const dhnh = Math.max(hNuit - 20, 0)
-    const nuit = (tauxNuit * it7h) + (tauxNuit * dhnh)
-    const autres = (tauxDimJf * (hDimanche + hFerie)) + (tauxJour * hJour)
-
-    return { nuit, autres }
-  }
-
-  // Règle moteur AP-HP : taux horaire tronqué au multiple inférieur de 0,02 € (pas arrondi)
-  _tronquerTaux(taux) {
-    return Math.floor(taux / 0.02) * 0.02
   }
 
   // Montant positif dans la sidebar

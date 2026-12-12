@@ -38,7 +38,7 @@
     <div class="result-kpi">
       <p class="rk-label">Net à payer</p>
       <p class="rk-value rk-positive"><%= number_to_currency(@result.net_paye, unit: "€", delimiter: " ", precision: 2, format: "%n %u") %></p>
-      <p class="rk-sub">Après PAS<%= @simulation.mutuelle.to_f > 0 ? " + mutuelle" : "" %></p>
+      <p class="rk-sub"><%= @simulation.taux_pas.present? ? "Après PAS" : "Sans PAS" %><%= @simulation.mutuelle.to_f > 0 ? " + mutuelle" : "" %></p>
     </div>
   </div>
 
@@ -90,12 +90,36 @@
             </tr>
           <% end %>
 
+          <% retenues_absence = @result.lines.select { |l| l[:type] == :absence } %>
+          <% if retenues_absence.any? %>
+            <tr style="background:var(--canvas);border-top:1px solid var(--border)">
+              <td colspan="3" style="font-size:.6875rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-mute);padding:6px 12px">
+                Retenues pour absence
+              </td>
+            </tr>
+            <% retenues_absence.each do |line| %>
+              <tr>
+                <td class="td-code"><code><%= line[:code] %></code></td>
+                <td class="td-label">
+                  <%= line[:label] %>
+                  <% if line[:detail] %>
+                    <span style="font-size:.75rem;color:var(--ink-mute);display:block"><%= line[:detail] %></span>
+                  <% end %>
+                </td>
+                <td class="td-num" style="color:var(--red)">
+                  − <%= number_to_currency(line[:montant].abs, unit: "€", delimiter: " ", precision: 2, format: "%n %u") %>
+                </td>
+              </tr>
+            <% end %>
+          <% end %>
+
           <tr style="background:var(--canvas);border-top:1px solid var(--border)">
             <td colspan="3" style="font-size:.6875rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-mute);padding:6px 12px">
               Retenues salariales
             </td>
           </tr>
           <% @result.lines.select { |l| l[:type] == :deduction }.each do |line| %>
+            <% reduction = line[:montant].negative? %>
             <tr>
               <td class="td-code"><code><%= line[:code] %></code></td>
               <td class="td-label">
@@ -104,8 +128,8 @@
                   <span style="font-size:.75rem;color:var(--ink-mute);display:block"><%= line[:detail] %></span>
                 <% end %>
               </td>
-              <td class="td-num" style="color:var(--red)">
-                − <%= number_to_currency(line[:montant].abs, unit: "€", delimiter: " ", precision: 2, format: "%n %u") %>
+              <td class="td-num" style="color:<%= reduction ? 'var(--green)' : 'var(--red)' %>">
+                <%= reduction ? "+" : "−" %> <%= number_to_currency(line[:montant].abs, unit: "€", delimiter: " ", precision: 2, format: "%n %u") %>
               </td>
             </tr>
           <% end %>
@@ -293,7 +317,7 @@
         <div class="panel-icon">📈</div>
         <div class="panel-titles">
           <h2 class="panel-title">Prochaine évolution de carrière</h2>
-          <p class="panel-desc">Indicatif — durées minimales IADE (Décret n° 2012-1483)</p>
+          <p class="panel-desc">Indicatif — durées minimales IADE (Décret n° 2017-984)</p>
         </div>
       </div>
 

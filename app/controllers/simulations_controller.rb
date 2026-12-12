@@ -170,6 +170,27 @@ class SimulationsController < ApplicationController
     tmp&.unlink
   end
 
+  # Panneau live (wizard "Nouvelle simulation") : même moteur de calcul que #show/#create,
+  # appelé à chaque modification du formulaire (debounced côté JS) pour éviter toute
+  # divergence entre l'aperçu et le résultat final (fiche corrective codeur, lot 1).
+  # Ne persiste jamais rien — `valid?` sert uniquement à déclencher le callback
+  # `compute_absence_totals` sur un enregistrement non sauvegardé.
+  def preview
+    simulation = SimulationSession.new(simulation_params)
+    simulation.valid?
+    result = simulation.simulate!
+
+    render json: {
+      lines: result.lines.map { |l| l.transform_values { |v| v.is_a?(BigDecimal) ? v.to_f : v } },
+      brut_total: result.brut_total.to_f,
+      cotisations_total: result.cotisations_total.to_f,
+      net_social: result.net_social.to_f,
+      net_avant_pas: result.net_avant_pas.to_f,
+      net_paye: result.net_paye.to_f,
+      errors: result.errors
+    }
+  end
+
   def tib_preview
     grade   = params[:grade] || "grade1"
     echelon = params[:echelon].to_i

@@ -130,6 +130,26 @@ module Iade
       assert_nil line(result, "TP7")
     end
 
+    test "deducts carence-day absence retenues from brut instead of counting them as cotisations" do
+      without_carence = PayslipCalculator.call(base_params)
+      with_carence = PayslipCalculator.call(base_params.merge(jours_carence: 3))
+
+      assert_empty with_carence.errors
+      assert_line(with_carence, "30A", type: :absence)
+      assert_line(with_carence, "30C", type: :absence)
+
+      absence_total = with_carence.lines.select { |l| l[:type] == :absence }.sum { |l| l[:montant] }
+      assert_operator absence_total, :>, BigDecimal("0")
+      assert_in_delta without_carence.brut_total - absence_total, with_carence.brut_total, BigDecimal("0.02")
+
+      assert_operator with_carence.cotisations_total, :<, without_carence.cotisations_total + absence_total,
+                      "Absence retenues must not be counted as cotisations on top of the reduced assiettes"
+
+      rcn_without = line(without_carence, "RCN")[:montant]
+      rcn_with = line(with_carence, "RCN")[:montant]
+      assert_operator rcn_with, :<, rcn_without, "CNRACL assiette should be reduced by the 30A retenue"
+    end
+
     private
 
     def base_params

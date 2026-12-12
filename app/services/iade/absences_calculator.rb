@@ -8,6 +8,7 @@ module Iade
       "07C" => "RET. TR. BRUT 10%",
       "30A" => "RET. TR. BRUT CAR.",
       "30B" => "RET. I.A./I.R. CAR",
+      "30C" => "RET. PRIMES CAR.",
       "07A" => "RET. N.B.I. 10%",
       "30G" => "RET. N.B.I. CAR.",
       "30F" => "RET. NBI IR/IA CAR",
@@ -25,7 +26,7 @@ module Iade
     }.freeze
 
     def initialize(params:, tib:, cti:, ir:, nbi:, ir_nbi:, iss:, veil:, iade:, dtc:, ks1: BigDecimal("0"),
-                   brut_total: BigDecimal("0"), jours_calendaires: 30)
+                   iba: BigDecimal("0"), brut_total: BigDecimal("0"), jours_calendaires: 30)
       @jours_carence      = params[:jours_carence].to_i
       @jours_cmo90        = params[:jours_cmo90].to_i
       @jours_cmo50        = params[:jours_cmo50].to_i
@@ -35,7 +36,7 @@ module Iade
       @tib = tib; @cti = cti; @ir = ir
       @nbi = nbi; @ir_nbi = ir_nbi
       @iss = iss; @veil = veil; @iade = iade
-      @dtc = dtc; @ks1 = ks1
+      @dtc = dtc; @ks1 = ks1; @iba = iba
       @brut_total = brut_total
       @jours_calendaires = jours_calendaires.to_i.positive? ? jours_calendaires.to_i : 30
     end
@@ -53,6 +54,8 @@ module Iade
         j = BigDecimal(@jours_carence.to_s)
         lines << ret("30A", (@tib + @cti) * j / 30, "#{@jours_carence}j")
         lines << ret("30B", @ir              * j / 30, "#{@jours_carence}j × IR")
+        # IS1 + LP1 + LPN − abattement PPCR (IBA, déjà négatif) — cf. PayslipCalculator#brut_primes_total
+        lines << ret("30C", (@iss + @veil + @iade + @iba) * j / 30, "#{@jours_carence}j × primes")
         if @nbi.positive?
           lines << ret("30G", @nbi    * j / 30, "#{@jours_carence}j × NBI")
           lines << ret("30F", @ir_nbi * j / 30, "#{@jours_carence}j × IR NBI")

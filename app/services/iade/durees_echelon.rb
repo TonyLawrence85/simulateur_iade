@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Iade
-  # Durée minimale en mois par échelon avant avancement (Décret n° 2012-1483 IADE,
+  # Durée minimale en mois par échelon avant avancement (Décret n° 2017-984 IADE,
   # décrets équivalents IDE/AS) — partagé entre CarriereCalculator (prochain échelon
   # unique) et CarriereProjectionCalculator (projection multi-échelons).
   module DureesEchelon

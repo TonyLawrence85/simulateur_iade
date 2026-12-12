@@ -9,22 +9,41 @@
       Calculez votre rémunération AP-HP théorique et comparez-la à votre bulletin reçu.
     </p>
 
-    <nav class="stepper" data-simulation-target="stepper">
-      <%= render "shared/step_item", num: "0", label: "Période",   step: 0, current: @current_step %>
-      <%= render "shared/step_item", num: "1", label: "Situation", step: 1, current: @current_step %>
-      <%= render "shared/step_item", num: "2", label: "Résidence", step: 2, current: @current_step %>
-      <%= render "shared/step_item", num: "3", label: "Indemnités",step: 3, current: @current_step %>
-      <%= render "shared/step_item", num: "4", label: "Activité",  step: 4, current: @current_step %>
-      <%= render "shared/step_item", num: "5", label: "Primes",    step: 5, current: @current_step %>
-      <%= render "shared/step_item", num: "6", label: "Retenues",  step: 6, current: @current_step %>
-    </nav>
-
-    <div class="progress-label">
-      <span>Progression de la saisie</span>
-      <span class="confidence" data-simulation-target="confidenceLabel">0%</span>
+    <div class="field-grid field-grid--1" style="margin-bottom:1rem">
+      <div class="field-group">
+        <label class="field-label">Mode de saisie</label>
+        <div class="radio-toggle">
+          <label class="radio-toggle__option">
+            <input type="radio" name="ui_mode" data-mode-radio value="standard" data-action="change->simulation#modeToggle" checked>
+            Guidé (conversation)
+          </label>
+          <label class="radio-toggle__option">
+            <input type="radio" name="ui_mode" data-mode-radio value="expert" data-action="change->simulation#modeToggle">
+            Formulaire complet
+          </label>
+        </div>
+        <span class="field-hint">Le mode guidé pose les questions une par une. Vous pouvez basculer vers le formulaire complet à tout moment — vos réponses sont conservées.</span>
+      </div>
     </div>
-    <div class="progress-bar">
-      <div class="progress-fill" data-simulation-target="progressFill" style="width:0%"></div>
+
+    <div data-simulation-target="classicNav" class="hidden">
+      <nav class="stepper" data-simulation-target="stepper">
+        <%= render "shared/step_item", num: "0", label: "Période",   step: 0, current: @current_step %>
+        <%= render "shared/step_item", num: "1", label: "Situation", step: 1, current: @current_step %>
+        <%= render "shared/step_item", num: "2", label: "Résidence", step: 2, current: @current_step %>
+        <%= render "shared/step_item", num: "3", label: "Indemnités",step: 3, current: @current_step %>
+        <%= render "shared/step_item", num: "4", label: "Activité",  step: 4, current: @current_step %>
+        <%= render "shared/step_item", num: "5", label: "Primes",    step: 5, current: @current_step %>
+        <%= render "shared/step_item", num: "6", label: "Retenues",  step: 6, current: @current_step %>
+      </nav>
+
+      <div class="progress-label">
+        <span>Progression de la saisie</span>
+        <span class="confidence" data-simulation-target="confidenceLabel">0%</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" data-simulation-target="progressFill" style="width:0%"></div>
+      </div>
     </div>
   </div>
 
@@ -61,32 +80,42 @@
         <input type="hidden" name="real[brut]" data-simulation-target="realBrutField">
         <input type="hidden" name="real[net]" data-simulation-target="realNetField">
 
-        <div data-simulation-target="panel" data-step="0" class="<%= @current_step == 0 ? '' : 'hidden' %>">
-          <%= render "simulations/steps/step_0", f: f %>
+        <div data-simulation-target="chatPanel">
+          <div data-controller="simulation-chat" class="chat-shell">
+            <div class="chat-progress" data-simulation-chat-target="progress"></div>
+            <div class="chat-messages" data-simulation-chat-target="messages"></div>
+            <div class="chat-composer" data-simulation-chat-target="composer"></div>
+          </div>
         </div>
 
-        <div data-simulation-target="panel" data-step="1" class="hidden">
-          <%= render "simulations/steps/step_1", f: f %>
-        </div>
+        <div data-simulation-target="wizardPanels" class="hidden">
+          <div data-simulation-target="panel" data-step="0" class="<%= @current_step == 0 ? '' : 'hidden' %>">
+            <%= render "simulations/steps/step_0", f: f %>
+          </div>
 
-        <div data-simulation-target="panel" data-step="2" class="hidden">
-          <%= render "simulations/steps/step_2", f: f %>
-        </div>
+          <div data-simulation-target="panel" data-step="1" class="hidden">
+            <%= render "simulations/steps/step_1", f: f %>
+          </div>
 
-        <div data-simulation-target="panel" data-step="3" class="hidden">
-          <%= render "simulations/steps/step_3", f: f %>
-        </div>
+          <div data-simulation-target="panel" data-step="2" class="hidden">
+            <%= render "simulations/steps/step_2", f: f %>
+          </div>
 
-        <div data-simulation-target="panel" data-step="4" class="hidden">
-          <%= render "simulations/steps/step_4", f: f %>
-        </div>
+          <div data-simulation-target="panel" data-step="3" class="hidden">
+            <%= render "simulations/steps/step_3", f: f %>
+          </div>
 
-        <div data-simulation-target="panel" data-step="5" class="hidden">
-          <%= render "simulations/steps/step_5", f: f %>
-        </div>
+          <div data-simulation-target="panel" data-step="4" class="hidden">
+            <%= render "simulations/steps/step_4", f: f %>
+          </div>
 
-        <div data-simulation-target="panel" data-step="6" class="hidden">
-          <%= render "simulations/steps/step_6", f: f %>
+          <div data-simulation-target="panel" data-step="5" class="hidden">
+            <%= render "simulations/steps/step_5", f: f %>
+          </div>
+
+          <div data-simulation-target="panel" data-step="6" class="hidden">
+            <%= render "simulations/steps/step_6", f: f %>
+          </div>
         </div>
 
       <% end %>

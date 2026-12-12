@@ -13,23 +13,6 @@
   <div class="panel-body">
     <div class="field-grid field-grid--1" style="margin-bottom:1rem">
       <div class="field-group">
-        <label class="field-label">Mode de saisie</label>
-        <div class="radio-toggle">
-          <label class="radio-toggle__option">
-            <input type="radio" name="ui_mode" data-mode-radio value="standard" data-action="change->simulation#modeToggle" checked>
-            Standard
-          </label>
-          <label class="radio-toggle__option">
-            <input type="radio" name="ui_mode" data-mode-radio value="expert" data-action="change->simulation#modeToggle">
-            Expert — afficher tous les champs
-          </label>
-        </div>
-        <span class="field-hint">Le mode standard masque les champs rares/techniques ; vous pouvez tout révéler à tout moment.</span>
-      </div>
-    </div>
-
-    <div class="field-grid field-grid--1" style="margin-bottom:1rem">
-      <div class="field-group">
         <%= f.label :profession, class: "field-label" do %>
           Profession <span class="req">*</span>
         <% end %>

@@ -19,7 +19,8 @@ export default class extends Controller {
     "carriereBlockDate", "carriereDateEstimee", "carriereMoisRestantsSub",
     "carriereBlockTerminal", "carriereNoDateHint",
     "bulletinInput", "extractBanner", "realLineField", "realBrutField", "realNetField",
-    "cycleCoherenceWarning", "pasReveal", "pasBlock"
+    "cycleCoherenceWarning", "pasReveal", "pasBlock",
+    "classicNav", "wizardPanels", "chatPanel"
   ]
 
   static values = {
@@ -89,6 +90,7 @@ export default class extends Controller {
     this.absenceCardTargets.forEach(card => this._syncAbsenceCard(card))
     this.updateAbsences()
     this._applyVisibility()
+    this._applyTopLevelMode()
   }
 
   // ── Navigation ────────────────────────────────────────────────
@@ -179,16 +181,26 @@ export default class extends Controller {
     this.cycleCoherenceWarningTarget.classList.toggle("hidden", coherent)
   }
 
-  // ── Mode standard / expert ─────────────────────────────────────
+  // ── Mode guidé (chat) / formulaire complet ──────────────────────
   // Non persisté (pas d'attribut modèle) : commodité d'UI uniquement, le moteur de calcul
-  // ignore totalement ce qui est visible ou non côté formulaire.
+  // ignore totalement ce qui est visible ou non côté formulaire — le chat comme le formulaire
+  // complet pilotent les mêmes champs réels du même <form>.
   modeToggle() {
     this._applyVisibility()
+    this._applyTopLevelMode()
   }
 
   _modeValue() {
     const checked = this.element.querySelector("input[data-mode-radio]:checked")
     return checked ? checked.value : "standard"
+  }
+
+  // "standard" => mode guidé (chat) ; "expert" => formulaire complet (ancien wizard à 7 étapes)
+  _applyTopLevelMode() {
+    const guided = this._modeValue() === "standard"
+    if (this.hasChatPanelTarget)   this.chatPanelTarget.classList.toggle("hidden", !guided)
+    if (this.hasWizardPanelsTarget) this.wizardPanelsTarget.classList.toggle("hidden", guided)
+    if (this.hasClassicNavTarget)   this.classicNavTarget.classList.toggle("hidden", guided)
   }
 
   // Mécanisme de visibilité déclaratif générique : tout élément portant

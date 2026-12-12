@@ -6,6 +6,25 @@
     <p class="sim-subtitle">Historique de vos simulations de paie AP-HP</p>
   </div>
 
+  <div class="section-label">Simulateurs de carrière</div>
+  <div class="entry-cards">
+    <%= link_to new_carriere_promotion_path, class: "entry-card" do %>
+      <span class="entry-card__icon">📈</span>
+      <span class="entry-card__title">Promotion IADE 1er → 2e grade</span>
+      <span class="entry-card__text">Estimez l'impact sur votre traitement lors du passage au 2e grade.</span>
+    <% end %>
+    <%= link_to new_carriere_reclassement_ide_path, class: "entry-card" do %>
+      <span class="entry-card__icon">🔁</span>
+      <span class="entry-card__title">Reclassement IDE → IADE</span>
+      <span class="entry-card__text">Simulez votre reclassement indiciaire lors de la nomination IADE.</span>
+    <% end %>
+    <%= link_to new_carriere_reclassement_as_path, class: "entry-card" do %>
+      <span class="entry-card__icon">🔁</span>
+      <span class="entry-card__title">Reclassement Aide-soignant → IDE</span>
+      <span class="entry-card__text">Simulez votre reclassement indiciaire lors de la nomination IDE.</span>
+    <% end %>
+  </div>
+
   <% if @simulations.empty? %>
     <div class="step-panel">
       <div class="panel-body" style="text-align:center; padding: 3rem">

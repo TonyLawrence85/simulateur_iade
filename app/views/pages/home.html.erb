@@ -266,6 +266,34 @@
       </div>
     </section>
 
+    <%# ── AU-DELÀ DE LA PAIE : SIMULATEURS DE CARRIÈRE ────────── %>
+    <section class="home-usp">
+      <h2 class="home-usp__title reveal-item" data-reveal-target="item">
+        Et aussi : simulez votre évolution de carrière
+      </h2>
+      <p class="home-usp__sub reveal-item" data-reveal-target="item">
+        Trois autres simulateurs gratuits, inclus avec votre compte.
+      </p>
+
+      <div class="entry-cards reveal-item" data-reveal-target="item">
+        <%= link_to new_carriere_promotion_path, class: "entry-card" do %>
+          <span class="entry-card__icon">📈</span>
+          <span class="entry-card__title">Promotion IADE 1er → 2e grade</span>
+          <span class="entry-card__text">Estimez l'impact sur votre traitement lors du passage au 2e grade.</span>
+        <% end %>
+        <%= link_to new_carriere_reclassement_ide_path, class: "entry-card" do %>
+          <span class="entry-card__icon">🔁</span>
+          <span class="entry-card__title">Reclassement IDE → IADE</span>
+          <span class="entry-card__text">Simulez votre reclassement indiciaire lors de la nomination IADE.</span>
+        <% end %>
+        <%= link_to new_carriere_reclassement_as_path, class: "entry-card" do %>
+          <span class="entry-card__icon">🔁</span>
+          <span class="entry-card__title">Reclassement Aide-soignant → IDE</span>
+          <span class="entry-card__text">Simulez votre reclassement indiciaire lors de la nomination IDE.</span>
+        <% end %>
+      </div>
+    </section>
+
     <%# ── CTA FINAL ─────────────────────────────────────────── %>
     <section class="home-cta reveal-item" data-reveal-target="item">
       <h2 class="home-cta__title">

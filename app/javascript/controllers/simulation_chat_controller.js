@@ -1,11 +1,12 @@
 import { Controller } from "@hotwired/stimulus"
 import { SIMULATION_CHAT_SCRIPT } from "controllers/simulation_chat_script"
 
-// Mode guidé (chat à boutons) — Lot 2. Ce contrôleur ne réimplémente AUCUNE règle métier : il
-// pilote séquentiellement les mêmes champs réels du même <form> que le formulaire complet
-// (steps 0-6, restés intacts mais masqués), en écrivant sur eux et en déclenchant les mêmes
-// événements `input`/`change` déjà câblés dans simulation_controller.js — y compris pour le
-// panneau d'estimation live (partagé, inchangé) et la soumission finale.
+// Mode guidé (chat à boutons) — Lot 2, étendu Lot 3 (synergie bulletin OCR) et retour en
+// arrière. Ce contrôleur ne réimplémente AUCUNE règle métier : il pilote séquentiellement les
+// mêmes champs réels du même <form> que le formulaire complet (steps 0-6, restés intacts mais
+// masqués), en écrivant sur eux et en déclenchant les mêmes événements `input`/`change` déjà
+// câblés dans simulation_controller.js — y compris pour le panneau d'estimation live (partagé,
+// inchangé), l'upload de bulletin (`uploadBulletin`/`_applyExtraction`) et la soumission finale.
 export default class extends Controller {
   static targets = ["messages", "composer", "progress"]
 
@@ -13,32 +14,116 @@ export default class extends Controller {
     this.answers = {}
     this.form = this.element.closest("form")
     this._askedCount = 0
+    this._history = []       // { scriptIndex, answersSnapshotBefore } — un par question posée/sautée
+    this._generation = 0     // invalide les promesses en attente après un retour en arrière
     this._pushBot(
       "Bonjour ! Je vais vous poser quelques questions simples pour estimer votre paie AP-HP. " +
       "Répondez en cliquant sur les boutons, ou en remplissant le champ proposé."
     )
-    this._runScript()
+    this._runIntroUpload()
   }
 
-  // ── Boucle principale ────────────────────────────────────────────
-  async _runScript() {
-    for (const node of SIMULATION_CHAT_SCRIPT) {
+  // ── Intro : synergie bulletin OCR (Lot 3) ─────────────────────────
+  async _runIntroUpload() {
+    const fileInput = this.form.querySelector('[data-simulation-target="bulletinInput"]')
+    if (!fileInput) { this._runScript(0); return }
+
+    await new Promise(resolve => {
+      this._pushBot(
+        "Avant de commencer : si vous avez un bulletin de paie récent sous la main, vous pouvez " +
+        "l'importer pour gagner du temps — je pré-remplirai mois, statut, grade, échelon, " +
+        "quotité et profession automatiquement.",
+      )
+      this._clearComposer()
+
+      const cleanup = () => {
+        this.form.removeEventListener("simulation:bulletin-extracted", onExtracted)
+        this.form.removeEventListener("simulation:bulletin-extract-failed", onFailed)
+      }
+      const finishSkip = () => {
+        cleanup(); this._clearComposer(); this._pushUser("Je réponds aux questions"); resolve()
+      }
+      const onExtracted = () => {
+        cleanup(); this._clearComposer(); this._pushUser("Bulletin importé"); resolve()
+      }
+      const onFailed = () => {
+        cleanup(); this._clearComposer()
+        this._pushUser("Bulletin importé")
+        this._pushBot("Je n'ai pas réussi à lire ce bulletin automatiquement — pas de souci, je vous pose les questions normalement.")
+        resolve()
+      }
+
+      const wrap = document.createElement("div")
+      wrap.className = "chat-options"
+
+      const importBtn = document.createElement("button")
+      importBtn.type = "button"
+      importBtn.className = "chat-option"
+      importBtn.textContent = "📎 Importer mon bulletin"
+      importBtn.addEventListener("click", () => fileInput.click())
+      wrap.appendChild(importBtn)
+
+      const skipBtn = document.createElement("button")
+      skipBtn.type = "button"
+      skipBtn.className = "chat-option"
+      skipBtn.textContent = "Non, je réponds aux questions"
+      skipBtn.addEventListener("click", finishSkip)
+      wrap.appendChild(skipBtn)
+
+      this.composerTarget.appendChild(wrap)
+      this.form.addEventListener("simulation:bulletin-extracted", onExtracted)
+      this.form.addEventListener("simulation:bulletin-extract-failed", onFailed)
+    })
+
+    this._runScript(0)
+  }
+
+  // ── Boucle principale (reprenable à un index arbitraire) ──────────
+  async _runScript(startIndex) {
+    const gen = ++this._generation
+
+    for (let i = startIndex; i < SIMULATION_CHAT_SCRIPT.length; i++) {
+      const node = SIMULATION_CHAT_SCRIPT[i]
       if (node.when && !node.when(this.answers)) continue
+
+      const snapshot = { ...this.answers }
+
+      // Champ déjà renseigné par l'OCR du bulletin (classe posée par _setFv, zéro nouvelle
+      // règle) : on ne pose pas la question, on l'affiche comme déjà répondue, modifiable via
+      // le même ✏️ que n'importe quelle autre réponse.
+      if (node.type !== "absences" && this._isPrefilled(node)) {
+        const value = this._currentFieldValue(node.field)
+        this.answers[node.id] = value
+        this._pushBot(`${node.text} — lu automatiquement sur votre bulletin.`)
+        this._pushUser(this._labelForAnswer(node, value))
+        this._tagLastBubbles(i, snapshot)
+        this._history.push({ scriptIndex: i, answersSnapshotBefore: snapshot })
+        continue
+      }
 
       this._updateProgress()
 
-      let value
       if (node.type === "absences") {
+        const startCount = this.messagesTarget.children.length
         await this._runAbsenceFlow()
+        if (gen !== this._generation) return
+        Array.from(this.messagesTarget.children).slice(startCount).forEach(el => {
+          el.dataset.scriptIndex = i
+          if (el.classList.contains("chat-bubble--user")) this._addEditButton(el, i, snapshot)
+        })
+        this._history.push({ scriptIndex: i, answersSnapshotBefore: snapshot })
         continue
-      } else if (node.type === "choice") {
-        value = await this._askChoiceNode(node)
-      } else if (node.type === "confirm") {
-        value = await this._askConfirmNode(node)
-      } else {
-        value = await this._askFreeformNode(node)
       }
+
+      let value
+      if (node.type === "choice") value = await this._askChoiceNode(node)
+      else if (node.type === "confirm") value = await this._askConfirmNode(node)
+      else value = await this._askFreeformNode(node)
+
+      if (gen !== this._generation) return
       this.answers[node.id] = value
+      this._tagLastBubbles(i, snapshot)
+      this._history.push({ scriptIndex: i, answersSnapshotBefore: snapshot })
     }
     this._askLaunch()
   }
@@ -48,6 +133,41 @@ export default class extends Controller {
     if (this.hasProgressTarget) this.progressTarget.textContent = `Question ${this._askedCount}`
   }
 
+  // ── Retour en arrière ─────────────────────────────────────────────
+  _tagLastBubbles(scriptIndex, snapshotBefore) {
+    const recent = Array.from(this.messagesTarget.children).slice(-2)
+    recent.forEach(el => { el.dataset.scriptIndex = scriptIndex })
+    const userBubble = recent[recent.length - 1]
+    if (userBubble?.classList.contains("chat-bubble--user")) {
+      this._addEditButton(userBubble, scriptIndex, snapshotBefore)
+    }
+  }
+
+  _addEditButton(bubbleEl, scriptIndex, snapshotBefore) {
+    const btn = document.createElement("button")
+    btn.type = "button"
+    btn.className = "chat-bubble__edit"
+    btn.title = "Modifier cette réponse"
+    btn.textContent = "✏️"
+    btn.addEventListener("click", () => this._rewindTo(scriptIndex, snapshotBefore))
+    bubbleEl.appendChild(btn)
+  }
+
+  _rewindTo(scriptIndex, snapshotBefore) {
+    this._generation++ // invalide toute réponse en attente issue de l'itération précédente
+
+    const children = Array.from(this.messagesTarget.children)
+    const cutStart = children.findIndex(el => Number(el.dataset.scriptIndex) === scriptIndex)
+    if (cutStart !== -1) children.slice(cutStart).forEach(el => el.remove())
+
+    this._clearComposer()
+    this.answers = { ...snapshotBefore }
+    const histIdx = this._history.findIndex(h => h.scriptIndex === scriptIndex)
+    if (histIdx !== -1) this._history = this._history.slice(0, histIdx)
+
+    this._runScript(scriptIndex)
+  }
+
   // ── Résolution des champs réels (aucune duplication de logique) ──
   _field(name) {
     return name ? this.form.querySelector(`[name="${name}"]`) : null
@@ -55,6 +175,30 @@ export default class extends Controller {
 
   _radios(name) {
     return Array.from(this.form.querySelectorAll(`input[type="radio"][name="${name}"]`))
+  }
+
+  _isPrefilled(node) {
+    if (!node.field) return false
+    const el = this._field(node.field)
+    return !!el?.closest(".field-group")?.classList.contains("field-prefilled")
+  }
+
+  _currentFieldValue(name) {
+    const els = this.form.querySelectorAll(`[name="${name}"]`)
+    if (!els.length) return undefined
+    if (els.length > 1) {
+      const checked = Array.from(els).find(el => el.checked)
+      return (checked || els[0]).value
+    }
+    return els[0].type === "checkbox" ? els[0].checked : els[0].value
+  }
+
+  _labelForAnswer(node, value) {
+    if (node.type === "choice") {
+      const opt = this._choiceOptions(node).find(o => String(o.value) === String(value))
+      return opt ? opt.label : String(value)
+    }
+    return value === "" || value === undefined ? "(laissé vide)" : String(value)
   }
 
   _setAndFire(el, value) {
@@ -97,6 +241,7 @@ export default class extends Controller {
     bubble.textContent = text
     this.messagesTarget.appendChild(bubble)
     this._scrollToBottom()
+    return bubble
   }
 
   _esc(s) {

@@ -896,12 +896,14 @@ export default class extends Controller {
 
       if (!res.ok || (data.errors && data.errors.length)) {
         this._showExtractBanner("Extraction impossible — vous pouvez continuer la saisie manuellement.", "warn")
+        this.formTarget.dispatchEvent(new CustomEvent("simulation:bulletin-extract-failed", { bubbles: true }))
         return
       }
 
       this._applyExtraction(data)
     } catch (err) {
       this._showExtractBanner("Extraction impossible — vous pouvez continuer la saisie manuellement.", "warn")
+      this.formTarget.dispatchEvent(new CustomEvent("simulation:bulletin-extract-failed", { bubbles: true }))
     }
   }
 
@@ -930,7 +932,7 @@ export default class extends Controller {
       this.realNetFieldTarget.value = data.real_totals.net
     }
 
-    const confidenceLabel = { high: "élevée", medium: "moyenne", low: "faible", none: "aucune" }[data.confidence] || data.confidence
+    const confidenceLabel = { high: "élevée", medium: "moyenne", low: "faible", none: "aucune", ai_assisted: "assistée par IA" }[data.confidence] || data.confidence
     const level = data.confidence === "high" ? "ok" : data.confidence === "none" ? "warn" : "info"
     let message = filled > 0
       ? `Bulletin analysé (confiance : ${confidenceLabel}) — ${filled} champ(s) pré-rempli(s), à vérifier.`
@@ -940,6 +942,7 @@ export default class extends Controller {
 
     this.updateSidebar()
     this.updateProgress()
+    this.formTarget.dispatchEvent(new CustomEvent("simulation:bulletin-extracted", { bubbles: true, detail: data }))
   }
 
   _showExtractBanner(message, level) {

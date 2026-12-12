@@ -93,6 +93,17 @@ module Iade
         header     = Iade::Ocr::HeaderParser.parse(raw_text)
         confidence = assess_confidence(lines, totals)
 
+        if confidence.in?(%i[low none])
+          ai_result = Iade::Ocr::AiFallbackExtractor.call(file_path: @file_path)
+          if ai_result
+            lines  = lines.merge(ai_result.lines)
+            header = header.merge(ai_result.header)
+            totals = totals.merge(ai_result.totals)
+            confidence = :ai_assisted
+            @warnings << "Lecture assistée par IA (l'extraction automatique initiale était peu fiable)."
+          end
+        end
+
         Result.new(
           lines: lines, totals: totals, header: header, strategy: strategy,
           confidence: confidence, raw_text: raw_text,

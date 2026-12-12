@@ -1,13 +1,19 @@
 {
-  "name": "SimulateurIade",
+  "name": "Vérifie Paie Soignant",
+  "short_name": "Vérifie Paie",
   "icons": [
     {
-      "src": "/icon.png",
+      "src": "/icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "/icon-512.png",
       "type": "image/png",
       "sizes": "512x512"
     },
     {
-      "src": "/icon.png",
+      "src": "/icon-512.png",
       "type": "image/png",
       "sizes": "512x512",
       "purpose": "maskable"
@@ -16,7 +22,29 @@
   "start_url": "/",
   "display": "standalone",
   "scope": "/",
-  "description": "SimulateurIade.",
-  "theme_color": "red",
-  "background_color": "red"
+  "description": "Calculez votre rémunération AP-HP théorique, comparez-la à votre bulletin et estimez vos évolutions de carrière.",
+  "theme_color": "#003D8F",
+  "background_color": "#f7f8fa",
+  "shortcuts": [
+    {
+      "name": "Nouvelle simulation de paie",
+      "url": "/simulations/new",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Promotion IADE 1er → 2e grade",
+      "url": "/carrieres/promotion-2e-grade",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Reclassement IDE → IADE",
+      "url": "/carrieres/ide-vers-iade",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Reclassement Aide-soignant → IDE",
+      "url": "/carrieres/as-vers-ide",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
 }

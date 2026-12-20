@@ -46,11 +46,11 @@ export default class extends Controller {
     grade2:    { 1:558, 2:582, 3:615, 4:648, 5:681, 6:714, 7:743, 8:769 },
     as_grade1: { 1:373, 2:375, 3:377, 4:388, 5:401, 6:414, 7:429, 8:444, 9:461, 10:485, 11:517 },
     as_grade2: { 1:387, 2:399, 3:411, 4:424, 5:442, 6:460, 7:480, 8:499, 9:519, 10:539, 11:560 },
-    ide_grade1:{ 1:376, 2:394, 3:413, 4:439, 5:466, 6:496, 7:527, 8:553, 9:578, 10:610 },
-    ide_grade2:{ 1:446, 2:463, 3:487, 4:514, 5:543, 6:572, 7:601, 8:626 }
+    ide_grade1:{ 1:395, 2:424, 3:447, 4:468, 5:491, 6:518, 7:550, 8:580, 9:610, 10:645, 11:678 },
+    ide_grade2:{ 1:427, 2:450, 3:478, 4:506, 5:534, 6:563, 7:593, 8:624, 9:656, 10:690, 11:727 }
   }
 
-  MAX_ECHELON = { grade1: 10, grade2: 8, as_grade1: 11, as_grade2: 11, ide_grade1: 10, ide_grade2: 8 }
+  MAX_ECHELON = { grade1: 10, grade2: 8, as_grade1: 11, as_grade2: 11, ide_grade1: 11, ide_grade2: 11 }
 
   // Durée minimale en mois par échelon avant avancement (Décret n° 2017-984) — miroir de CarriereCalculator
   DUREES = {
@@ -58,14 +58,14 @@ export default class extends Controller {
     grade2:     { 1:12, 2:24, 3:24, 4:24, 5:30, 6:36, 7:48, 8:null },
     as_grade1:  { 1:18, 2:18, 3:24, 4:24, 5:30, 6:36, 7:36, 8:36, 9:36, 10:48, 11:null },
     as_grade2:  { 1:18, 2:24, 3:24, 4:24, 5:24, 6:30, 7:36, 8:36, 9:36, 10:48, 11:null },
-    ide_grade1: { 1:12, 2:24, 3:24, 4:30, 5:36, 6:36, 7:36, 8:48, 9:48, 10:null },
-    ide_grade2: { 1:12, 2:24, 3:24, 4:24, 5:36, 6:36, 7:48, 8:null }
+    ide_grade1: { 1:12, 2:18, 3:24, 4:24, 5:30, 6:36, 7:36, 8:36, 9:48, 10:48, 11:null },
+    ide_grade2: { 1:18, 2:24, 3:24, 4:24, 5:24, 6:30, 7:36, 8:36, 9:48, 10:48, 11:null }
   }
 
   GRADE_OPTIONS = {
     iade: [["1er grade", "grade1"], ["2ème grade", "grade2"]],
     as:   [["Classe normale", "as_grade1"], ["Classe supérieure", "as_grade2"]],
-    ide:  [["Grade normal", "ide_grade1"], ["Classe supérieure", "ide_grade2"]]
+    ide:  [["Grade 1", "ide_grade1"], ["Grade 2", "ide_grade2"]]
   }
 
   IR_ZONES = { "75":1, "92":1, "93":1, "94":1, "77":2, "78":2, "91":2, "95":2 }
@@ -581,6 +581,12 @@ export default class extends Controller {
 
   async _fetchPreview() {
     if (!this.hasFormTarget) return
+    // Fiche 9 : en mode guidé, pas d'estimation tant que la conversation ne connaît pas encore
+    // le métier, le grade et l'échelon (sinon le panneau affiche la paie d'un profil par défaut
+    // qui ne correspond à personne) — posé par simulation_chat_controller.js dès que ces trois
+    // réponses sont connues (profil repris ou questions posées). Le formulaire complet n'est pas
+    // concerné : ses champs ont toujours des valeurs réelles, choisies explicitement.
+    if (this._modeValue() === "standard" && this.formTarget.dataset.pret !== "1") return
 
     const seq = ++this._previewSeq
     let result

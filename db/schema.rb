@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_05_141958) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_20_000004) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -135,8 +135,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_05_141958) do
     t.integer "nb_enfants_sft"
     t.decimal "nb_gardes", precision: 6, scale: 2
     t.integer "nb_matins"
+    t.integer "nb_nuits"
     t.integer "nb_soirs"
     t.integer "nbi_points"
+    t.text "nsp_fields"
     t.string "profession", default: "iade", null: false
     t.decimal "quotite"
     t.decimal "real_brut_total"
@@ -150,6 +152,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_05_141958) do
     t.integer "self_nb_repas"
     t.string "self_repas_eligible"
     t.boolean "simulate_fmd", default: false
+    t.boolean "soins_critiques", default: false
     t.string "statut"
     t.decimal "taux_pas"
     t.string "token"
@@ -171,21 +174,32 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_05_141958) do
   create_table "users", force: :cascade do |t|
     t.boolean "admin", default: false, null: false
     t.datetime "created_at", null: false
+    t.date "date_entree_echelon"
     t.string "departement_code"
     t.decimal "dtc_montant"
     t.integer "echelon"
     t.string "email", default: "", null: false
+    t.boolean "encadre_etudiants", default: false
     t.string "encrypted_password", default: "", null: false
+    t.boolean "ft9_actif", default: false
+    t.decimal "ft9_montant", precision: 10, scale: 2
     t.boolean "garde_alternee"
     t.string "grade"
+    t.string "horaire_nuit_debut"
+    t.string "horaire_nuit_fin"
+    t.string "horaire_soir_debut"
+    t.string "horaire_soir_fin"
     t.decimal "iss_montant"
     t.decimal "mutuelle"
     t.integer "nb_enfants_sft"
     t.integer "nbi_points"
+    t.string "profession"
+    t.datetime "profile_completed_at"
     t.decimal "quotite"
     t.datetime "remember_created_at"
     t.datetime "reset_password_sent_at"
     t.string "reset_password_token"
+    t.boolean "soins_critiques", default: false
     t.string "statut"
     t.decimal "taux_pas"
     t.string "type_cycle"

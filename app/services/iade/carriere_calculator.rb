@@ -76,10 +76,12 @@ module Iade
       BigDecimal(im.to_s) * Iade::TibCalculator::VALEUR_POINT * @quotite
     end
 
+    # Une seule fonction pour le taux d'une heure sup de nuit, appelée ici et à la ligne de
+    # résultat (PayslipCalculator#taux_hs_nuit) — fiche 14 : avant, deux calculs distincts
+    # retombaient sur deux valeurs différentes pour la même simulation.
     def taux_hs_nuit(tib_m)
-      ir_m       = tib_m * @ir_taux
-      base_h     = (tib_m + ir_m) * 12 / BigDecimal("1820")
-      base_h * BigDecimal("1.26") * 2
+      ir_m = tib_m * @ir_taux
+      Iade::PlanningCalculator.taux_hs(:nuit, tib_mensuel: tib_m, ir_mensuel: ir_m)
     end
 
     def months_between(from, to)

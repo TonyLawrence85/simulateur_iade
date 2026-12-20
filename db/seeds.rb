@@ -89,11 +89,11 @@ grille_as_grade2.each do |echelon, im|
   gs.save!
 end
 
-puts "🌱 Seeding grille indiciaire IDE — Grade normal (10 échelons)…"
+puts "🌱 Seeding grille indiciaire IDE — Grade 1 (11 échelons)…"
 
 grille_ide_grade1 = {
-  1 => 376, 2 => 394, 3 => 413, 4 => 439, 5 => 466,
-  6 => 496, 7 => 527, 8 => 553, 9 => 578, 10 => 610
+  1 => 395, 2 => 424, 3 => 447, 4 => 468, 5 => 491,
+  6 => 518, 7 => 550, 8 => 580, 9 => 610, 10 => 645, 11 => 678
 }
 grille_ide_grade1.each do |echelon, im|
   gs = GradeScale.find_or_initialize_by(grade: "ide_grade1", echelon: echelon, date_debut: Date.new(2023, 7, 1))
@@ -102,16 +102,16 @@ grille_ide_grade1.each do |echelon, im|
   gs.save!
 end
 
-puts "🌱 Seeding grille indiciaire IDE — Classe supérieure (8 échelons)…"
+puts "🌱 Seeding grille indiciaire IDE — Grade 2 (11 échelons)…"
 
 grille_ide_grade2 = {
-  1 => 446, 2 => 463, 3 => 487, 4 => 514,
-  5 => 543, 6 => 572, 7 => 601, 8 => 626
+  1 => 427, 2 => 450, 3 => 478, 4 => 506,
+  5 => 534, 6 => 563, 7 => 593, 8 => 624, 9 => 656, 10 => 690, 11 => 727
 }
 grille_ide_grade2.each do |echelon, im|
   gs = GradeScale.find_or_initialize_by(grade: "ide_grade2", echelon: echelon, date_debut: Date.new(2023, 7, 1))
   gs.indice_majore = im
-  gs.source        = "FPH PPCR 2024 — grille Infirmier classe supérieure"
+  gs.source        = "FPH PPCR 2024 — grille Infirmier grade 2"
   gs.save!
 end
 

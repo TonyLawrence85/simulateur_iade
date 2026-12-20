@@ -43,7 +43,7 @@
         <%= f.label :jours_absence_psr, "Jours d'absence abattables (PSR)", class: "field-label" %>
         <%= f.number_field :jours_absence_psr, placeholder: "0", step: 1, min: 0,
             data: { action: "input->simulation#updateSidebar" } %>
-        <span class="field-hint">Jours CMO abattables → abatt. montant × jours / 140 (PSR uniquement)</span>
+        <span class="field-hint">Jours CMO abattables → abatt. montant × jours / 70 (PSR uniquement)</span>
       </div>
     </div>
 
@@ -125,6 +125,20 @@
           </label>
         </div>
         <span class="field-hint">Prime mensuelle fixe de 190 € bruts (≈ 172 € nets)</span>
+      </div>
+    </div>
+
+    <%# Soins critiques (réanimation/soins intensifs) — fiche 6 %>
+    <div class="section-label" style="margin-top:1.25rem">
+      Prime de soins critiques <span class="badge badge--var">SCR</span>
+    </div>
+    <div class="field-grid field-grid--1">
+      <div class="field-group">
+        <label class="field-label">
+          <%= f.check_box :soins_critiques %>
+          Je travaille en soins critiques (réanimation, soins intensifs)
+        </label>
+        <span class="field-hint">Prime mensuelle fixe de 118 € bruts</span>
       </div>
     </div>
 

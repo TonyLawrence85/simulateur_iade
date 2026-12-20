@@ -1,0 +1,47 @@
+paris:
+  code: "75"
+  nom: Paris
+  zone: 1
+  date_debut: 1967-03-28
+
+hauts_de_seine:
+  code: "92"
+  nom: Hauts-de-Seine
+  zone: 1
+  date_debut: 1967-03-28
+
+seine_saint_denis:
+  code: "93"
+  nom: Seine-Saint-Denis
+  zone: 1
+  date_debut: 1967-03-28
+
+val_de_marne:
+  code: "94"
+  nom: Val-de-Marne
+  zone: 1
+  date_debut: 1967-03-28
+
+seine_et_marne:
+  code: "77"
+  nom: Seine-et-Marne
+  zone: 2
+  date_debut: 1967-03-28
+
+yvelines:
+  code: "78"
+  nom: Yvelines
+  zone: 2
+  date_debut: 1967-03-28
+
+essonne:
+  code: "91"
+  nom: Essonne
+  zone: 2
+  date_debut: 1967-03-28
+
+val_d_oise:
+  code: "95"
+  nom: Val-d'Oise
+  zone: 2
+  date_debut: 1967-03-28

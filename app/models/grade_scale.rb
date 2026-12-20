@@ -4,7 +4,7 @@ class GradeScale < ApplicationRecord
   MAX_ECHELON = {
     "grade1" => 10, "grade2" => 8,
     "as_grade1" => 11, "as_grade2" => 11,
-    "ide_grade1" => 10, "ide_grade2" => 8
+    "ide_grade1" => 11, "ide_grade2" => 11
   }.freeze
 
   validates :grade,         presence: true, inclusion: { in: GRADES }

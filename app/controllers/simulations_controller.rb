@@ -1,6 +1,6 @@
 class SimulationsController < ApplicationController
   before_action :authenticate_user!
-  before_action :set_simulation, only: %i[show compare upload_bulletin]
+  before_action :set_simulation, only: %i[show compare upload_bulletin estimer_impot]
 
   IR_ZONES = { "75" => 1, "92" => 1, "93" => 1, "94" => 1,
                "77" => 2, "78" => 2, "91" => 2, "95" => 2 }.freeze
@@ -16,8 +16,15 @@ class SimulationsController < ApplicationController
                                           mois_paie: Date.today.strftime("%Y-%m")
                                         ))
     @current_step = 0
-    @tib_preview  = compute_tib_preview(@simulation)
-    @carriere     = compute_carriere_preview(@simulation)
+    @profile_completed = current_user.profile_completed?
+    # Fiche 9 : pas de valeurs par défaut trompeuses avant que le grade/échelon soient
+    # réellement connus (profil enregistré) — un nouvel agent voit des tirets jusqu'à ce
+    # qu'il réponde lui-même, le panneau live (updateSidebar) prend ensuite le relais.
+    if @profile_completed
+      @tib_preview = compute_tib_preview(@simulation)
+      @carriere    = compute_carriere_preview(@simulation)
+    end
+    @agent_profil = current_user.attributes.symbolize_keys.slice(*User::PROFILE_FIELDS)
   end
 
   def create
@@ -40,6 +47,7 @@ class SimulationsController < ApplicationController
           result_net_paye: result.net_paye,
           result_lines: result.lines.map { |l| l.transform_values(&:to_s) }
         )
+        current_user.update_profile_from_simulation!(@simulation, agent_profil_params)
 
         if apply_real_bulletin_data!(@simulation)
           redirect_to compare_simulation_path(@simulation),
@@ -130,6 +138,18 @@ class SimulationsController < ApplicationController
     else
       redirect_to compare_simulation_path(@simulation), alert: "Aucun fichier sélectionné."
     end
+  end
+
+  # "Estimer aussi mon impôt" en page résultat (fiche 8) : le mode guidé ne pose plus les
+  # questions taux_pas/cumul_hs_brut_anterieur pendant la simulation — l'agent peut les
+  # renseigner après coup, ici, sans recommencer la simulation. `show` recalcule déjà
+  # systématiquement @result depuis les attributs courants de @simulation (simulate!),
+  # donc persister ces deux champs suffit à faire apparaître la ligne Q60/PAS au prochain
+  # rendu, sans dupliquer la logique de calcul.
+  def estimer_impot
+    @simulation.update!(estimer_impot_params)
+    current_user.update_profile_from_simulation!(@simulation) # "Garder ce taux dans le profil"
+    redirect_to simulation_path(@simulation), notice: "Estimation d'impôt mise à jour."
   end
 
   # Extraction OCR à la volée depuis "Nouvelle simulation", avant qu'une simulation existe
@@ -293,6 +313,21 @@ class SimulationsController < ApplicationController
     nil
   end
 
+  # Champs du profil agent qui ne sont PAS des colonnes de simulation_sessions (horaires de
+  # soir/nuit, fiche 19) : soumis séparément via des champs cachés `user[...]` du formulaire,
+  # recopiés dans le profil par #create (fiche 1 point 3).
+  def agent_profil_params
+    return {} unless params[:user]
+
+    params.require(:user).permit(:horaire_soir_debut, :horaire_soir_fin,
+                                  :horaire_nuit_debut, :horaire_nuit_fin,
+                                  :encadre_etudiants).to_h
+  end
+
+  def estimer_impot_params
+    params.require(:simulation_session).permit(:taux_pas, :cumul_hs_brut_anterieur)
+  end
+
   def simulation_params
     params.require(:simulation_session).permit(
       :mois_paie, :profession, :statut, :grade, :echelon, :quotite, :type_cycle,
@@ -313,11 +348,12 @@ class SimulationsController < ApplicationController
       :nb_gardes, :heures_par_garde, :heures_weekend_garde,
       :date_entree_echelon,
       :heure_debut_service, :heure_fin_service,
-      :nb_matins, :nb_apres_midi, :nb_soirs,
+      :nb_matins, :nb_apres_midi, :nb_soirs, :nb_nuits,
+      :soins_critiques,
       :type_navigo, :navigo_montant_annuel,
       :wt1_a_abonnement, :wt1_zones, :wt1_nuit_eligible,
       :simulate_fmd, :fmd_mode, :fmd_jours_annee,
-      :confirm_decalage, :bulletin_pdf,
+      :confirm_decalage, :bulletin_pdf, :nsp_fields,
       absences: %i[type date_debut date_fin continuation compteur_90j_depasse imputabilite_service palier]
     )
   end

@@ -45,7 +45,8 @@ class SimulationSession < ApplicationRecord
       :jours_clm_cld_plein, :jours_clm_cld_demi, :jours_anr,
       :date_entree_echelon,
       :heure_debut_service, :heure_fin_service,
-      :nb_matins, :nb_apres_midi, :nb_soirs,
+      :nb_matins, :nb_apres_midi, :nb_soirs, :nb_nuits,
+      :soins_critiques,
       :type_navigo, :navigo_montant_annuel,
       :wt1_a_abonnement, :wt1_zones, :wt1_nuit_eligible,
       :simulate_fmd, :fmd_mode, :fmd_jours_annee

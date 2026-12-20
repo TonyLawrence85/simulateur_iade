@@ -62,6 +62,21 @@ module Iade
       assert_nil calculator(echelon: 4).compute
     end
 
+    # Fiche 14 : la carte carrière doit retomber exactement sur la même valeur que la ligne de
+    # résultat (Iade::PlanningCalculator.taux_hs), jamais un calcul dupliqué non tronqué.
+    test "delegates the night overtime rate to PlanningCalculator (no duplicated calculation)" do
+      GradeScale.delete_all
+      GradeScale.create!(grade: "ide_grade2", echelon: 4, indice_majore: 648, date_debut: @today - 1.year)
+
+      result = CarriereCalculator.new(
+        grade: "ide_grade2", echelon: 4, quotite: 1, ir_taux: "0.03", date_entree_echelon: nil
+      ).compute
+
+      ir = result.tib_actuel * BigDecimal("0.03")
+      expected = Iade::PlanningCalculator.taux_hs(:nuit, tib_mensuel: result.tib_actuel, ir_mensuel: ir)
+      assert_equal expected, result.taux_hs_nuit_actuel
+    end
+
     private
 
     def calculator(echelon:, quotite: 1, date_entree_echelon: nil)

@@ -50,6 +50,17 @@
     <% end %>
   <% end %>
 
+  <%# Questions répondues "Je ne sais pas" en mode guidé (fiche 5) %>
+  <% if @simulation.nsp_fields.present? %>
+    <div class="alert alert--warn" style="margin-bottom:.75rem">
+      <span>⚠</span>
+      <span>
+        <strong>À vérifier sur votre bulletin :</strong>
+        <%= @simulation.nsp_fields.split(" | ").join(" ; ") %>
+      </span>
+    </div>
+  <% end %>
+
   <div class="step-panel">
     <div class="panel-header">
       <div class="panel-icon">📋</div>
@@ -227,6 +238,36 @@
                 − <%= number_to_currency(q60_line[:montant], unit: "€", delimiter: " ", precision: 2, format: "%n %u") %>
               </td>
             </tr>
+          <% else %>
+            <tr>
+              <td colspan="3" style="padding:10px 12px">
+                <details class="impot-reveal">
+                  <summary class="impot-reveal__link">Estimer aussi mon impôt (prélèvement à la source)</summary>
+                  <%= form_with url: estimer_impot_simulation_path(@simulation), method: :post,
+                                class: "impot-reveal__form" do |f| %>
+                    <div class="field-group">
+                      <label class="field-label" for="impot_taux_pas">Quel est votre taux d'impôt, écrit sur votre bulletin ?</label>
+                      <input type="number" step="0.01" min="0" name="simulation_session[taux_pas]"
+                             id="impot_taux_pas" placeholder="Ex. 7.5" required>
+                      <p class="field-hint">Ligne Q60 du bulletin, ou impots.gouv.fr. Gardé dans votre profil.</p>
+                    </div>
+                    <% if hs_exonerees_brut_total(@result).positive? %>
+                      <div class="field-group">
+                        <label class="field-label" for="impot_cumul_hs">
+                          Combien d'euros brut d'heures sup avez-vous déjà touchés depuis janvier ?
+                        </label>
+                        <input type="number" step="0.01" min="0" name="simulation_session[cumul_hs_brut_anterieur]"
+                               id="impot_cumul_hs" placeholder="0">
+                        <p class="field-hint">
+                          Je ne sais pas : laissez vide, on suppose que le plafond annuel de 7 500 € n'est pas atteint.
+                        </p>
+                      </div>
+                    <% end %>
+                    <button type="submit" class="btn btn--primary btn--sm">Estimer</button>
+                  <% end %>
+                </details>
+              </td>
+            </tr>
           <% end %>
 
           <tr class="diff-totals" style="border-top:2px solid var(--ink)">
@@ -317,7 +358,14 @@
         <div class="panel-icon">📈</div>
         <div class="panel-titles">
           <h2 class="panel-title">Prochaine évolution de carrière</h2>
-          <p class="panel-desc">Indicatif — durées minimales IADE (Décret n° 2017-984)</p>
+          <p class="panel-desc">
+            Indicatif — durées minimales
+            <% if @simulation.profession == "ide" %>
+              IDE (Décret n° 2010-1139)
+            <% else %>
+              IADE (Décret n° 2017-984)
+            <% end %>
+          </p>
         </div>
       </div>
 

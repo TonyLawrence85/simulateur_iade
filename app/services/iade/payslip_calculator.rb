@@ -85,6 +85,7 @@ module Iade
       add_primes_diverses
       add_ft1
       add_ft9
+      add_soins_critiques
     end
 
     def add_tib
@@ -318,11 +319,13 @@ module Iade
 
       montant = Iade::PlanningCalculator.dimanche_ferie(heures_dim: h_dim + h_regul, heures_ferie: h_ferie)
       details = []
-      details << "#{h_dim + h_ferie}h M-1" if (h_dim + h_ferie).positive?
+      details << "#{h_dim + h_ferie}h #{mois_en_clair(-1)}" if (h_dim + h_ferie).positive?
       details << "#{h_regul}h régularisation mois antérieurs" if h_regul.positive?
       add_line(code: "JW0", label: "IND. DIM. & JOURS FERIES", category: :var_m1,
                montant: montant, detail: "#{details.join(' + ')} × 7,50 €/h", pay_lag: :mois_m1)
-      @warnings << "JW0 : vérifier que vous avez saisi l'activité de M-1" if (h_dim + h_ferie).positive?
+      if (h_dim + h_ferie).positive?
+        @warnings << "JW0 : vérifiez que vous avez saisi l'activité de #{mois_en_clair(-1)}"
+      end
     end
 
     # Gardes, greffe/transplantation (TP7/TP8) : dispositifs propres à l'activité IADE
@@ -353,7 +356,7 @@ module Iade
         add_line(code: l[:code], label: l[:label], category: :var_m2, montant: l[:montant], detail: l[:detail],
                  pay_lag: :mois_m2)
       end
-      @warnings << "Heures sup. M-2 : vérifier l'activité de M-2"
+      @warnings << "Heures sup. : vérifiez que vous avez saisi l'activité de #{mois_en_clair(-2)}"
     end
 
     # Heures de garde faites le weekend : rémunérées directement au tarif HS nuit, hors
@@ -369,24 +372,79 @@ module Iade
                detail: "#{heures}h × #{taux}€/h, hors contingent (M−2)", pay_lag: :mois_m2)
     end
 
+    # Fiche 7 : en juin et décembre, PSR et LSU sont calculées automatiquement à partir de
+    # l'échelon (et de son historique via date_entree_echelon) plutôt que saisies — un montant
+    # saisi manuellement (Formulaire complet) reste prioritaire, pour compatibilité.
     def add_psr
-      montant_ref = @p[:montant_psr].to_f
-      return if montant_ref.zero?
+      if @p[:montant_psr].to_f.positive?
+        add_psr_line(montant_brut: BigDecimal(@p[:montant_psr].to_s), detail_base: "Montant saisi")
+      elsif mois_psr_lsu?
+        traitement_ref = semestre_traitements_base.first
+        montant_brut = (traitement_ref * BigDecimal("0.075") * 6).round(2)
+        add_psr_line(montant_brut: montant_brut, detail_base: "7,5% × #{traitement_ref.round(2)}€ × 6")
+      end
+    end
 
+    def add_psr_line(montant_brut:, detail_base:)
       jours = @p[:jours_absence_psr].to_i
-      perte = jours.positive? ? (montant_ref * jours / 140.0).round(2) : 0.0
-      montant = [montant_ref - perte, 0.0].max
-      detail = jours.positive? ? "#{montant_ref}€ − abatt. #{jours}j/140 (−#{perte}€)" : "Montant saisi"
-      add_line(code: "PSR", label: "PRIME DE SERVICE", category: :prime_variable,
-               montant: BigDecimal(montant.to_s), detail: detail)
+      perte = jours.positive? ? (montant_brut * jours / BigDecimal("70")).round(2) : BigDecimal("0")
+      montant = [montant_brut - perte, BigDecimal("0")].max
+      detail = jours.positive? ? "#{detail_base} − abatt. #{jours}j/70 (−#{perte}€)" : detail_base
+      # En décembre, un écart résiduel non expliqué subsiste sur bulletin réel (fiche 7) : le
+      # montant reste une estimation.
+      label = mois_decembre? ? "PRIME DE SERVICE (estimation)" : "PRIME DE SERVICE"
+      add_line(code: "PSR", label: label, category: :prime_variable, montant: montant.round(2), detail: detail)
     end
 
     def add_lsu
-      montant = @p[:montant_lsu].to_f
-      return if montant.zero?
+      if @p[:montant_lsu].to_f.positive?
+        add_line(code: "LSU", label: "INDEM. EXCEP.", category: :prime_variable,
+                 montant: BigDecimal(@p[:montant_lsu].to_s), detail: "Montant saisi")
+      elsif mois_psr_lsu?
+        total = semestre_traitements_base.sum
+        montant = (total * BigDecimal("0.03025")).round(2)
+        add_line(code: "LSU", label: "INDEM. EXCEP. (LSU)", category: :prime_variable,
+                 montant: montant, detail: "3,025% × total des traitements du semestre (#{total.round(2)}€)")
+      end
+    end
 
-      add_line(code: "LSU", label: "INDEM. EXCEP.", category: :prime_variable,
-               montant: BigDecimal(montant.to_s), detail: "Montant saisi")
+    def mois_psr_lsu?
+      @p[:mois_paie].to_s.split("-").last.in?(%w[06 12])
+    end
+
+    def mois_decembre?
+      @p[:mois_paie].to_s.split("-").last == "12"
+    end
+
+    # Traitement de base (TIB seul, hors résidence) des 6 mois du semestre calendaire
+    # (janvier-juin pour une paie de juin, juillet-décembre pour une paie de décembre),
+    # en tenant compte d'un éventuel changement d'échelon en cours de semestre
+    # (date_entree_echelon) — fiche 7.
+    def semestre_traitements_base
+      @semestre_traitements_base ||= begin
+        annee, mois = @p[:mois_paie].to_s.split("-").map(&:to_i)
+        premier_mois = mois == 6 ? 1 : 7
+        (0..5).map do |offset|
+          date = Date.new(annee, premier_mois + offset, 1)
+          echelon = echelon_au(date)
+          Iade::TibCalculator.new(grade: @p[:grade], echelon: echelon, quotite: quotite, date_effet: date).compute
+        end
+      end
+    end
+
+    # Échelon en vigueur à une date donnée : avant date_entree_echelon, l'échelon précédent ;
+    # à partir de cette date (incluse), l'échelon actuel. Sans date renseignée, l'échelon actuel
+    # pour les 6 mois (fiche 7 : "Sans date : 6 fois le traitement actuel").
+    def echelon_au(date)
+      echelon_actuel = @p[:echelon].to_i
+      return echelon_actuel if @p[:date_entree_echelon].blank?
+
+      date_entree = @p[:date_entree_echelon].is_a?(Date) ? @p[:date_entree_echelon] : Date.parse(@p[:date_entree_echelon].to_s)
+      return echelon_actuel if date >= date_entree
+
+      [echelon_actuel - 1, 1].max
+    rescue ArgumentError, TypeError
+      echelon_actuel
     end
 
     def add_primes_diverses
@@ -421,6 +479,14 @@ module Iade
       montant = @p[:ft9_montant].presence&.to_f || 190.0
       add_line(code: "FT9", label: "PRIME TUTORAT SOIGNANT", category: :prime_variable,
                montant: BigDecimal(montant.to_s), detail: "Prime mensuelle fixe")
+    end
+
+    # Prime de soins critiques (réanimation/soins intensifs), 118 €/mois fixe (fiche 6).
+    def add_soins_critiques
+      return unless @p[:soins_critiques].to_s.in?(%w[1 true])
+
+      add_line(code: "SCR", label: "PRIME SOINS CRITIQUES", category: :prime_variable,
+               montant: BigDecimal("118"), detail: "Prime mensuelle fixe")
     end
 
     # Les retenues d'absence réduisent le brut (comme sur le bulletin imprimé) — elles ne
@@ -494,7 +560,6 @@ module Iade
         assiette_primes: brut_primes_total,
         tib_annuel: tib_montant * 12
       )
-      @rafp_montant = rafp
       add_deduction(code: "RAF", label: "RETRAITE ADD.TITU. (RAFP)",
                     montant: rafp, detail: "5% plafonné à 20% du TIB annuel")
     end
@@ -524,10 +589,16 @@ module Iade
       # VR7 (réduction cotis. retraite sur HS, régime L241-17 CSS) est gouverné par le brut HS
       # du mois sans plafond annuel — mécanisme distinct de l'exonération fiscale de Q60/UC8.
       # UC8 lui-même est fiscal : son assiette suit le même plafond annuel que Q60 (même pool).
+      # Fiche 11 : la réduction vaut 5% du plus petit des deux montants — les heures sup payées
+      # ce mois-ci, ou 20% du traitement de base — et n'est PAS égale au RAFP (coïncidence
+      # fréquente chez les IADE quand les heures sup dépassent ce plafond, fausse pour les autres).
       if hs_montant_total.positive?
         @uc8_montant = Iade::CotisationsCalculator.csg_hs(assiette_hs: hs_exonerees_effectif)
+        plafond_vr7 = tib_montant * BigDecimal("0.20")
+        assiette_vr7 = [hs_montant_total, plafond_vr7].min
+        vr7 = (assiette_vr7 * BigDecimal("0.05")).round(2)
         add_deduction(code: "VR7", label: "REDUC COTIS SUR HS",
-                      montant: -(@rafp_montant || BigDecimal("0")), detail: "Réduction (= RAFP)")
+                      montant: -vr7, detail: "5% × min(HS payées, 20% × traitement de base)")
       else
         @uc8_montant = BigDecimal("0")
       end
@@ -620,6 +691,10 @@ module Iade
       @lines.find { |l| l[:code] == code }&.dig(:montant) || BigDecimal("0")
     end
 
+    def mois_en_clair(decalage = 0)
+      Iade::MoisEnClair.call(@p[:mois_paie], decalage: decalage)
+    end
+
     def tib_calculator
       @tib_calculator ||= Iade::TibCalculator.new(grade: @p[:grade], echelon: @p[:echelon].to_i, quotite: quotite)
     end
@@ -636,8 +711,14 @@ module Iade
       "#{(quotite * 100).to_i}%"
     end
 
+    # Tout IADE titulaire a d'office 15 points de NBI (décret n° 2017-1527) — fiche 15 : la
+    # question n'est plus posée dans ce cas, la valeur saisie (le cas échéant) est ignorée.
     def nbi_points
-      @nbi_points ||= @p[:nbi_points].to_i
+      @nbi_points ||= if @p[:profession].to_s == "iade" && @p[:statut].to_s == "titulaire"
+                        15
+                      else
+                        @p[:nbi_points].to_i
+                      end
     end
 
     def nb_enfants
@@ -655,7 +736,7 @@ module Iade
 
     def brut_primes_total
       # IBA (négatif) réduit l'assiette RAFP ; PSR/LSU soumis RAFP selon plafond (PDF §8)
-      codes = %w[CW1 LP1 LPN IS1 JMA JW0 IT5 IT7 DHN IT8 TP7 TP8 IBA PSR LSU DIV FT1 FT9]
+      codes = %w[CW1 LP1 LPN IS1 JMA JW0 IT5 IT7 DHN IT8 TP7 TP8 IBA PSR LSU DIV FT1 FT9 SCR]
       total = @lines.select { |l| codes.include?(l[:code]) && l[:type] == :brut }.sum { |l| l[:montant] }
       [total, BigDecimal("0")].max
     end

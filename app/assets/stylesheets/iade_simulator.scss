@@ -212,6 +212,7 @@
 .sim-app .field-grid { display: grid; gap: 1rem; }
 .sim-app .field-grid--2 { grid-template-columns: 1fr 1fr; }
 .sim-app .field-grid--3 { grid-template-columns: 1fr 1fr 1fr; }
+.sim-app .field-grid--4 { grid-template-columns: repeat(4, 1fr); }
 .sim-app .field-grid--6 { grid-template-columns: repeat(6, 1fr); }
 
 .sim-app .field-group { display: flex; flex-direction: column; gap: 5px; }
@@ -788,6 +789,7 @@
 @media (max-width: 768px) {
   .sim-app .result-kpis { grid-template-columns: 1fr 1fr; }
   .sim-app .field-grid--3,
+  .sim-app .field-grid--4,
   .sim-app .field-grid--6 { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 480px) {
@@ -1514,6 +1516,46 @@
 }
 @media (max-width: 640px) {
   .sim-app .chat-bubble__edit { opacity: 0.85; }
+}
+
+// Lien textuel dans une bulle bot (ex. "Modifier mon profil", fiche 1) — même classe que le
+// bouton ✏️ pour la cohérence sémantique, mais sans le positionnement absolu réservé aux bulles
+// utilisateur.
+.sim-app .chat-bubble__edit--link {
+  position: static;
+  display: inline-block;
+  margin-top: 6px;
+  padding: 0;
+  color: var(--blue);
+  background: none;
+  text-decoration: underline;
+  font-size: 0.8125rem;
+}
+
+.sim-app .impot-reveal__link {
+  cursor: pointer;
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.sim-app .impot-reveal__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 10px;
+  max-width: 420px;
+}
+.sim-app .impot-reveal__form .field-group { flex: 1 1 200px; }
+
+.sim-app .chat-options--multi { flex-direction: column; align-items: flex-start; }
+.sim-app .chat-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+  cursor: pointer;
 }
 
 .sim-app .chat-composer {

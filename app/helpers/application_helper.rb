@@ -18,4 +18,13 @@ module ApplicationHelper
   def profession_label(code)
     PROFESSION_LABELS[code] || code
   end
+
+  # Même famille de codes que Iade::PayslipCalculator#hs_exonerees_brut_total (fiche 8) :
+  # détermine si la page résultat doit proposer le champ "cumul heures sup antérieures".
+  HS_EXONEREES_CODES = %w[IT5 IT7 DHN IT8 TP7 TP8 GAR].freeze
+
+  def hs_exonerees_brut_total(result)
+    result.lines.select { |l| l[:type] == :brut && HS_EXONEREES_CODES.include?(l[:code]) }
+          .sum { |l| l[:montant] }
+  end
 end

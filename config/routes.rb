@@ -20,6 +20,7 @@ Rails.application.routes.draw do
       get  :compare
       post :compare
       post :upload_bulletin
+      post :estimer_impot
     end
     collection do
       get  :tib_preview

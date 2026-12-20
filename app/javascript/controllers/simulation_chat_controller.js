@@ -1,14 +1,17 @@
 import { Controller } from "@hotwired/stimulus"
-import { SIMULATION_CHAT_SCRIPT } from "controllers/simulation_chat_script"
+import { SIMULATION_CHAT_SCRIPT, moisEnClair, minutesDeNuit } from "controllers/simulation_chat_script"
 
 // Mode guidé (chat à boutons) — Lot 2, étendu Lot 3 (synergie bulletin OCR) et retour en
-// arrière. Ce contrôleur ne réimplémente AUCUNE règle métier : il pilote séquentiellement les
-// mêmes champs réels du même <form> que le formulaire complet (steps 0-6, restés intacts mais
-// masqués), en écrivant sur eux et en déclenchant les mêmes événements `input`/`change` déjà
-// câblés dans simulation_controller.js — y compris pour le panneau d'estimation live (partagé,
-// inchangé), l'upload de bulletin (`uploadBulletin`/`_applyExtraction`) et la soumission finale.
+// arrière, puis par la refonte "19 fiches" (profil agent persistant, événements du mois à
+// cocher, « Je ne sais pas », PSR/LSU automatiques, nuit calculée depuis les horaires...). Ce
+// contrôleur ne réimplémente AUCUNE règle métier : il pilote séquentiellement les mêmes champs
+// réels du même <form> que le formulaire complet (steps 0-6, restés intacts mais masqués), en
+// écrivant sur eux et en déclenchant les mêmes événements `input`/`change` déjà câblés dans
+// simulation_controller.js — y compris pour le panneau d'estimation live (partagé, inchangé),
+// l'upload de bulletin (`uploadBulletin`/`_applyExtraction`) et la soumission finale.
 export default class extends Controller {
   static targets = ["messages", "composer", "progress"]
+  static values = { profileCompleted: Boolean }
 
   connect() {
     this.answers = {}
@@ -16,6 +19,16 @@ export default class extends Controller {
     this._askedCount = 0
     this._history = []       // { scriptIndex, answersSnapshotBefore } — un par question posée/sautée
     this._generation = 0     // invalide les promesses en attente après un retour en arrière
+    this._nsp = []           // libellés des questions répondues "Je ne sais pas" (fiche 5)
+    this._stopped = false    // vrai une fois basculé vers le formulaire complet (fiche 2/16)
+
+    // confirm_decalage n'est plus posée en mode guidé (fiche 3) : la case, toujours requise par
+    // le modèle, est cochée silencieusement dès le départ.
+    this._setAndFire(
+      this.form.querySelector('input[type="checkbox"][name="simulation_session[confirm_decalage]"]'),
+      true
+    )
+
     this._pushBot(
       "Bonjour ! Je vais vous poser quelques questions simples pour estimer votre paie AP-HP. " +
       "Répondez en cliquant sur les boutons, ou en remplissant le champ proposé."
@@ -26,7 +39,7 @@ export default class extends Controller {
   // ── Intro : synergie bulletin OCR (Lot 3) ─────────────────────────
   async _runIntroUpload() {
     const fileInput = this.form.querySelector('[data-simulation-target="bulletinInput"]')
-    if (!fileInput) { this._runScript(0); return }
+    if (!fileInput) { this._runProfileIntro(); return }
 
     await new Promise(resolve => {
       this._pushBot(
@@ -75,16 +88,91 @@ export default class extends Controller {
       this.form.addEventListener("simulation:bulletin-extract-failed", onFailed)
     })
 
-    this._runScript(0)
+    this._runProfileIntro()
+  }
+
+  // ── Intro : profil agent déjà enregistré (fiche 1) ────────────────
+  // Pour un agent qui a déjà terminé une simulation, tous les champs marqués `profile: true`
+  // sont déjà remplis par défaut (User#simulation_defaults, mergé dans SimulationSession.new) :
+  // on les saute silencieusement (aucune bulle par champ, contrairement à l'OCR) et on affiche
+  // un seul message récapitulatif avec un lien pour tout rouvrir d'un coup.
+  _runProfileIntro() {
+    const firstMonthlyIndex = SIMULATION_CHAT_SCRIPT.findIndex(n => !n.profile)
+
+    if (this.profileCompletedValue) {
+      let skippedAny = false
+
+      for (let i = 0; i < firstMonthlyIndex; i++) {
+        const node = SIMULATION_CHAT_SCRIPT[i]
+        if (node.when && !node.when(this.answers)) continue
+
+        if (node.fieldsMap) {
+          this.answers[node.id] = Object.entries(node.fieldsMap)
+            .filter(([, fieldName]) => this._currentBooleanField(fieldName))
+            .map(([value]) => value)
+          skippedAny = true
+          continue
+        }
+
+        if (!node.field || this._isPrefilled(node)) continue
+        const el = this._field(node.field)
+        if (!el) continue
+
+        el.closest(".field-group")?.classList.add("field-profil")
+        this.answers[node.id] = this._currentFieldValue(node.field)
+        skippedAny = true
+      }
+
+      if (skippedAny) this._pushProfileRecap()
+    }
+
+    this._runScript(firstMonthlyIndex)
+  }
+
+  _pushProfileRecap() {
+    const bits = []
+    const prof = this._choiceLabelFor("simulation_session[profession]", this.answers.profession)
+    if (prof) bits.push(prof)
+    const grade = this._choiceLabelFor("simulation_session[grade]", this.answers.grade)
+    if (grade) bits.push(grade)
+    if (this.answers.echelon) bits.push(`échelon ${this.answers.echelon}`)
+    if (this.answers.quotite) bits.push(`${Math.round(Number(this.answers.quotite) * 100)}%`)
+    if (this.answers.nb_enfants_sft) bits.push(`${this.answers.nb_enfants_sft} enfant(s)`)
+
+    const cutStart = this.messagesTarget.children.length
+    const bubble = this._pushBot(`Je reprends votre profil : ${bits.join(" · ")}.`)
+    const link = document.createElement("button")
+    link.type = "button"
+    link.className = "chat-bubble__edit chat-bubble__edit--link"
+    link.textContent = "Modifier mon profil"
+    link.addEventListener("click", () => {
+      this._generation++
+      Array.from(this.messagesTarget.children).slice(cutStart).forEach(el => el.remove())
+      this._clearComposer()
+      this.answers = {}
+      this.form.querySelectorAll(".field-profil").forEach(el => el.classList.remove("field-profil"))
+      this._runScript(0)
+    })
+    bubble.appendChild(link)
   }
 
   // ── Boucle principale (reprenable à un index arbitraire) ──────────
-  async _runScript(startIndex) {
+  async _runScript(startIndex) { // rubocop-disable-ignore
     const gen = ++this._generation
 
     for (let i = startIndex; i < SIMULATION_CHAT_SCRIPT.length; i++) {
+      // Fiche 9 : signale au panneau d'estimation live que la conversation connaît enfin le
+      // métier, le grade et l'échelon (profil repris, bulletin importé ou questions répondues :
+      // les trois chemins passent par `this.answers`, donc une seule vérification suffit ici).
+      if (this.answers.profession && this.answers.grade && this.answers.echelon) {
+        this.form.dataset.pret = "1"
+      }
+
       const node = SIMULATION_CHAT_SCRIPT[i]
-      if (node.when && !node.when(this.answers)) continue
+      if (node.when && !node.when(this.answers)) {
+        if (node.id === "nbi_points") this._setAndFire(this._field(node.field), "15")
+        continue
+      }
 
       const snapshot = { ...this.answers }
 
@@ -94,7 +182,7 @@ export default class extends Controller {
       if (node.type !== "absences" && this._isPrefilled(node)) {
         const value = this._currentFieldValue(node.field)
         this.answers[node.id] = value
-        this._pushBot(`${node.text} — lu automatiquement sur votre bulletin.`)
+        this._pushBot(`${this._resolve(node.text)} — lu automatiquement sur votre bulletin.`)
         this._pushUser(this._labelForAnswer(node, value))
         this._tagLastBubbles(i, snapshot)
         this._history.push({ scriptIndex: i, answersSnapshotBefore: snapshot })
@@ -117,6 +205,7 @@ export default class extends Controller {
 
       let value
       if (node.type === "choice") value = await this._askChoiceNode(node)
+      else if (node.type === "multi") value = await this._askMultiNode(node)
       else if (node.type === "confirm") value = await this._askConfirmNode(node)
       else value = await this._askFreeformNode(node)
 
@@ -124,6 +213,31 @@ export default class extends Controller {
       this.answers[node.id] = value
       this._tagLastBubbles(i, snapshot)
       this._history.push({ scriptIndex: i, answersSnapshotBefore: snapshot })
+
+      if (node.id === "ft1_semaines") this._setAndFire(this._field("simulation_session[ft1_mode]"), "semaines")
+
+      // Changement d'échelon (fiche 1, point 7) : dès que mois_paie atteint la date estimée du
+      // prochain échelon (_calcCarriere, déjà utilisée par le panneau carrière), on le signale.
+      if (node.id === "mois_paie") this._checkEchelonChangeDue()
+      if (node.id === "echelon_change_confirm" && value === "oui") this._applyEchelonChange()
+
+      // IDE/AS avec horaires de profil connus : nb_soirs/nb_nuits sont convertis en heures de
+      // nuit via minutesDeNuit() et écrits dans le vrai champ heures_nuit (fiche 19) — la suite
+      // du calcul (add_jma côté serveur) ne change pas.
+      if (node.id === "nb_soirs" || node.id === "nb_nuits") {
+        const minutesSoir = minutesDeNuit(this.answers.horaire_soir_debut, this.answers.horaire_soir_fin)
+        const minutesNuit = minutesDeNuit(this.answers.horaire_nuit_debut, this.answers.horaire_nuit_fin)
+        const totalMinutes = (this.answers.nb_soirs || 0) * minutesSoir + (this.answers.nb_nuits || 0) * minutesNuit
+        const heures = Math.round((totalMinutes / 60) * 100) / 100
+        this._setAndFire(this._field("simulation_session[heures_nuit]"), heures)
+      }
+
+      // Bascule vers le formulaire complet (ex. "Passer au formulaire complet") : on arrête la
+      // conversation là où elle en est, le chat redevient invisible (fiche 2, 16).
+      if (this.form.querySelector('input[data-mode-radio]:checked')?.value === "expert") {
+        this._stopped = true
+        return
+      }
     }
     this._askLaunch()
   }
@@ -131,6 +245,46 @@ export default class extends Controller {
   _updateProgress() {
     this._askedCount++
     if (this.hasProgressTarget) this.progressTarget.textContent = `Question ${this._askedCount}`
+  }
+
+  // ── Changement d'échelon (fiche 1, point 7) ───────────────────────
+  // Réutilise _calcCarriere du contrôleur `simulation` (même carte carrière que le panneau
+  // live) — aucun recalcul de date ou d'indice n'est dupliqué ici.
+  _simulationController() {
+    const el = this.element.closest('[data-controller~="simulation"]')
+    return el && this.application.getControllerForElementAndIdentifier(el, "simulation")
+  }
+
+  _checkEchelonChangeDue() {
+    this.answers._echelonChangeDue = false
+    const sim = this._simulationController()
+    const grade = this.answers.grade, echelon = parseInt(this.answers.echelon)
+    const moisPaie = this.answers.mois_paie
+    if (!sim || !grade || !echelon || !moisPaie) return
+
+    const quotite = parseFloat(this.answers.quotite) || 1.0
+    const dept = this.answers.departement_code || "75"
+    const tauxIr = sim.IR_TAUX[sim.IR_ZONES[dept] || 3] || 0
+    const c = sim._calcCarriere(grade, echelon, quotite, tauxIr, this.answers.date_entree_echelon)
+    if (!c?.echelonSuivant || !c.dateEstimee) return
+
+    const [annee, mois] = moisPaie.split("-").map(Number)
+    const atteint = annee > c.dateEstimee.getFullYear() ||
+      (annee === c.dateEstimee.getFullYear() && mois - 1 >= c.dateEstimee.getMonth())
+    if (!atteint) return
+
+    this.answers._echelonChangeDue = true
+    this.answers._echelonSuivant = c.echelonSuivant
+  }
+
+  _applyEchelonChange() {
+    this._setAndFire(this._field("simulation_session[echelon]"), String(this.answers._echelonSuivant))
+    this._setAndFire(this._field("simulation_session[date_entree_echelon]"), "")
+  }
+
+  // ── Résolution de valeurs statiques ou fonctions de answers (fiche 3) ─
+  _resolve(value) {
+    return typeof value === "function" ? value(this.answers) : value
   }
 
   // ── Retour en arrière ─────────────────────────────────────────────
@@ -193,12 +347,48 @@ export default class extends Controller {
     return els[0].type === "checkbox" ? els[0].checked : els[0].value
   }
 
+  // Lit un champ booléen qu'il soit porté par une vraie case à cocher ou par une paire de
+  // radios "0"/"1" (ex. ft9_actif) — utilisé par la reprise du profil (fieldsMap).
+  _currentBooleanField(name) {
+    const radios = this._radios(name)
+    if (radios.length) {
+      const checked = radios.find(r => r.checked)
+      return !!checked && ["1", "true"].includes(checked.value)
+    }
+    const el = this._field(name)
+    if (!el) return false
+    return el.type === "checkbox" ? el.checked : ["1", "true"].includes(String(el.value))
+  }
+
+  // Écrit un champ booléen, radios ou case à cocher (fieldsMap de "concerne", fiche 6).
+  _setBooleanField(name, bool) {
+    const radios = this._radios(name)
+    if (radios.length) {
+      const target = radios.find(r => r.value === (bool ? "1" : "0"))
+      this._setAndFire(target, true)
+      return
+    }
+    this._setAndFire(this._field(name), bool)
+  }
+
+  _choiceLabelFor(fieldName, value) {
+    if (value === undefined || value === null || value === "") return null
+    const select = this._field(fieldName)
+    if (select && select.tagName === "SELECT") {
+      const opt = Array.from(select.querySelectorAll("option")).find(o => o.value === String(value))
+      return opt ? opt.textContent.trim() : null
+    }
+    const radio = this._radios(fieldName).find(r => r.value === String(value))
+    return radio ? radio.closest("label")?.textContent.trim() || null : null
+  }
+
   _labelForAnswer(node, value) {
     if (node.type === "choice") {
       const opt = this._choiceOptions(node).find(o => String(o.value) === String(value))
       return opt ? opt.label : String(value)
     }
-    return value === "" || value === undefined ? "(laissé vide)" : String(value)
+    if (value === "" || value === undefined) return "(laissé vide)"
+    return node.type === "month" ? moisEnClair(value) : String(value)
   }
 
   _setAndFire(el, value) {
@@ -211,7 +401,8 @@ export default class extends Controller {
   }
 
   _choiceOptions(node) {
-    if (node.options) return node.options.map(o => ({ value: o.value, label: o.label, el: null }))
+    const resolvedOptions = this._resolve(node.options)
+    if (resolvedOptions) return resolvedOptions.map(o => ({ value: o.value, label: o.label, el: null }))
 
     const select = this._field(node.field)
     if (select && select.tagName === "SELECT") {
@@ -281,7 +472,7 @@ export default class extends Controller {
     })
   }
 
-  _askFreeform(text, hint, { type = "text", min, max, step, placeholder, optional = true } = {}) {
+  _askFreeform(text, hint, { type = "text", min, max, step, placeholder, optional = true, nsp = false, formatEcho } = {}) {
     return new Promise(resolve => {
       this._pushBot(text, hint)
       this._clearComposer()
@@ -304,7 +495,7 @@ export default class extends Controller {
       const submit = () => {
         const v = input.value
         this._clearComposer()
-        this._pushUser(v === "" ? "(laissé vide)" : v)
+        this._pushUser(v === "" ? "(laissé vide)" : (formatEcho ? formatEcho(v) : v))
         resolve(v)
       }
       send.addEventListener("click", submit)
@@ -316,7 +507,7 @@ export default class extends Controller {
         const skip = document.createElement("button")
         skip.type = "button"
         skip.className = "chat-skip"
-        skip.textContent = "Passer"
+        skip.textContent = nsp ? "Je ne sais pas" : "Passer"
         skip.addEventListener("click", () => {
           this._clearComposer()
           this._pushUser("(laissé vide)")
@@ -349,15 +540,89 @@ export default class extends Controller {
   // ── Application des nœuds déclaratifs ─────────────────────────────
   async _askChoiceNode(node) {
     const options = this._choiceOptions(node)
-    const i = await this._askChoice(node.text, node.hint, options)
-    const opt = options[i]
-    this._setAndFire(opt.el, opt.value)
-    node.action?.(opt.value, { form: this.form })
-    return opt.value
+    if (node.nsp) options.push({ value: "nsp", label: "Je ne sais pas", el: null })
+
+    for (;;) {
+      const i = await this._askChoice(this._resolve(node.text), this._resolve(node.hint), options)
+      const opt = options[i]
+
+      if (opt.value === "nsp") {
+        // Grade/échelon : le calcul est impossible sans eux (fiche 5) — on aide, puis on repose
+        // la question au lieu d'avancer avec une valeur inconnue.
+        if (node.blocking) {
+          this._pushBot(node.blockingHint)
+          continue
+        }
+        this._nsp.push(this._resolve(node.nspLabel || node.text))
+        this._setAndFire(this._field("nsp_fields"), this._nsp.join(" | "))
+        node.action?.(opt.value, { form: this.form })
+        return "nsp"
+      }
+
+      this._setAndFire(opt.el, opt.value)
+      node.action?.(opt.value, { form: this.form })
+      return opt.value
+    }
+  }
+
+  // Case à cocher multiple (fiche 2, fiche 6) : "rien" est exclusif des autres options ; au
+  // moins une réponse est requise avant de pouvoir valider.
+  async _askMultiNode(node) {
+    const options = this._resolve(node.options) || []
+
+    return new Promise(resolve => {
+      this._pushBot(this._resolve(node.text), this._resolve(node.hint))
+      this._clearComposer()
+
+      const wrap = document.createElement("div")
+      wrap.className = "chat-options chat-options--multi"
+      const checkboxes = []
+      const refreshSendState = () => { send.disabled = !checkboxes.some(cb => cb.checked) }
+
+      options.forEach(opt => {
+        const label = document.createElement("label")
+        label.className = "chat-checkbox"
+        const cb = document.createElement("input")
+        cb.type = "checkbox"
+        cb.value = opt.value
+        cb.addEventListener("change", () => {
+          if (opt.value === "rien" && cb.checked) {
+            checkboxes.forEach(other => { if (other !== cb) other.checked = false })
+          } else if (cb.checked) {
+            const noneBox = checkboxes.find(o => o.value === "rien")
+            if (noneBox) noneBox.checked = false
+          }
+          refreshSendState()
+        })
+        checkboxes.push(cb)
+        label.appendChild(cb)
+        label.appendChild(document.createTextNode(opt.label))
+        wrap.appendChild(label)
+      })
+      this.composerTarget.appendChild(wrap)
+
+      const send = document.createElement("button")
+      send.type = "button"
+      send.className = "btn btn--primary chat-send"
+      send.textContent = "Valider"
+      send.disabled = true
+      send.addEventListener("click", () => {
+        const values = checkboxes.filter(cb => cb.checked).map(cb => cb.value)
+        this._clearComposer()
+        this._pushUser(options.filter(o => values.includes(o.value)).map(o => o.label).join(", "))
+        if (node.fieldsMap) {
+          Object.entries(node.fieldsMap).forEach(([value, fieldName]) => {
+            this._setBooleanField(fieldName, values.includes(value))
+          })
+        }
+        resolve(values)
+      })
+      this.composerTarget.appendChild(send)
+    })
   }
 
   async _askConfirmNode(node) {
-    await this._askConfirm(node.text, node.hint)
+    await this._askConfirm(this._resolve(node.text), this._resolve(node.hint))
     // check_box Rails rend un input hidden ET la vraie case à cocher sous le même name="" —
     // on cible explicitement la case, pas le premier match générique (qui serait le hidden).
     const checkbox = this.form.querySelector(`input[type="checkbox"][name="${node.field}"]`)
@@ -367,24 +632,27 @@ export default class extends Controller {
 
   async _askFreeformNode(node) {
     const real = this._field(node.field)
-    const value = await this._askFreeform(node.text, node.hint, {
+    const value = await this._askFreeform(this._resolve(node.text), this._resolve(node.hint), {
       type: node.type,
       min: real?.min, max: real?.max, step: real?.step, placeholder: real?.placeholder,
-      optional: !node.required
+      optional: !node.required, nsp: node.nsp,
+      // Fiche 3 : la bulle de l'agent répète sa réponse en clair ("décembre 2026"), jamais "2026-12".
+      formatEcho: node.type === "month" ? (v => moisEnClair(v)) : undefined
     })
-    if (value !== "") this._setAndFire(real, value)
+    if (value !== "") {
+      this._setAndFire(real, value)
+    } else if (node.nsp) {
+      // Fiche 5 : une heure non chiffrée est calculée sans elle, et listée sous le résultat.
+      this._nsp.push(this._resolve(node.nspLabel || node.text))
+      this._setAndFire(this._field("nsp_fields"), this._nsp.join(" | "))
+    }
     return value
   }
 
   // ── Sous-flux répétable : absences (liste dynamique, cf. step 3) ──
+  // Fiche 2 : n'est atteint que si "absence" a été coché dans la question "evenements" — la
+  // question Oui/Non d'origine a donc disparu d'ici (déjà répondue par la case cochée).
   async _runAbsenceFlow() {
-    const i = await this._askChoice(
-      "Avez-vous eu une absence ce mois-ci (arrêt maladie, congé maternité, accident du travail, CLM/CLD...) ?",
-      null,
-      [{ value: "non", label: "Non" }, { value: "oui", label: "Oui" }]
-    )
-    if (i === 0) return
-
     let again = true
     while (again) {
       const addBtn = this.form.querySelector('[data-action*="simulation#addAbsence"]')
@@ -439,6 +707,12 @@ export default class extends Controller {
 
   // ── Fin du script : lancement de la simulation (même submit que le formulaire complet) ──
   _askLaunch() {
+    if (this._nsp.length) {
+      this._pushBot(
+        "Avant de lancer le calcul : pensez à vérifier ces points sur votre bulletin — " +
+        this._nsp.join(" ; ") + "."
+      )
+    }
     this._pushBot("Merci ! J'ai tout ce qu'il me faut pour estimer votre paie — vous pouvez vérifier l'estimation dans le panneau à droite avant de lancer le calcul définitif.")
     this._clearComposer()
     const btn = document.createElement("button")

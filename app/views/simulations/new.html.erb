@@ -80,8 +80,26 @@
         <input type="hidden" name="real[brut]" data-simulation-target="realBrutField">
         <input type="hidden" name="real[net]" data-simulation-target="realNetField">
 
+        <%# Champs du profil agent sans équivalent sur simulation_session (fiche 1 point 3,
+            fiche 19) — portés par le mode guidé, recopiés dans le profil par #create. %>
+        <%= time_field_tag "user[horaire_soir_debut]", @agent_profil&.dig(:horaire_soir_debut),
+              style: "display:none", autocomplete: "off" %>
+        <%= time_field_tag "user[horaire_soir_fin]", @agent_profil&.dig(:horaire_soir_fin),
+              style: "display:none", autocomplete: "off" %>
+        <%= time_field_tag "user[horaire_nuit_debut]", @agent_profil&.dig(:horaire_nuit_debut),
+              style: "display:none", autocomplete: "off" %>
+        <%= time_field_tag "user[horaire_nuit_fin]", @agent_profil&.dig(:horaire_nuit_fin),
+              style: "display:none", autocomplete: "off" %>
+        <%= check_box_tag "user[encadre_etudiants]", "1", @agent_profil&.dig(:encadre_etudiants),
+              style: "display:none" %>
+
+        <%# Questions répondues "Je ne sais pas" en mode guidé (fiche 5) — affichées sous le
+            résultat dans un bloc "À vérifier sur votre bulletin". %>
+        <%= hidden_field_tag "nsp_fields", nil %>
+
         <div data-simulation-target="chatPanel">
-          <div data-controller="simulation-chat" class="chat-shell">
+          <div data-controller="simulation-chat" class="chat-shell"
+               data-simulation-chat-profile-completed-value="<%= @profile_completed ? "true" : "false" %>">
             <div class="chat-progress" data-simulation-chat-target="progress"></div>
             <div class="chat-messages" data-simulation-chat-target="messages"></div>
             <div class="chat-composer" data-simulation-chat-target="composer"></div>

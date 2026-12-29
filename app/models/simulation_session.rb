@@ -16,6 +16,7 @@ class SimulationSession < ApplicationRecord
   validates :taux_pas,          numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
   validates :confirm_decalage,  acceptance: { accept: ["1", true] }
   validates :token,             presence: true, uniqueness: true
+  validate  :mois_paie_not_in_the_future
 
   before_validation :generate_token, on: :create
   before_validation :compute_absence_totals
@@ -61,6 +62,15 @@ class SimulationSession < ApplicationRecord
 
   def generate_token
     self.token ||= SecureRandom.urlsafe_base64(16)
+  end
+
+  # Un bulletin de paie n'existe que pour un mois déjà écoulé (ou en cours) : on ne peut pas
+  # vérifier un bulletin qui n'a pas encore été émis.
+  def mois_paie_not_in_the_future
+    return if mois_paie.blank? || !mois_paie.match?(/\A\d{4}-\d{2}\z/)
+    return if mois_paie <= Date.current.strftime("%Y-%m")
+
+    errors.add(:mois_paie, "ne peut pas être un mois à venir : le bulletin correspondant n'existe pas encore")
   end
 
   def compute_absence_totals

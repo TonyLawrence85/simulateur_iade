@@ -1,135 +1,151 @@
 <!doctype html>
-
-<html lang="en">
-
+<html lang="fr">
   <head>
-
-    <title>The page you were looking for doesn't exist (404 Not found)</title>
-
+    <title>Page introuvable (404) — Vérifie Paie Soignant</title>
     <meta charset="utf-8">
     <meta name="viewport" content="initial-scale=1, width=device-width">
     <meta name="robots" content="noindex, nofollow">
-
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 106 92'><rect x='0' y='0' width='106' height='92' rx='20' fill='%23003D8F'/><rect x='22' y='10' width='40' height='50' rx='5' fill='%23002a6b'/><text x='42' y='33' text-anchor='middle' font-family='sans-serif' font-size='14' font-weight='700' fill='white'>%E2%82%AC</text><path d='M12 26 Q12 48 24 54 Q34 60 38 74' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round'/><circle cx='9' cy='10' r='3' fill='white'/><circle cx='17' cy='10' r='3' fill='white'/><circle cx='38' cy='77' r='7' fill='white'/><circle cx='38' cy='77' r='4.5' fill='%23002a6b'/><rect x='58' y='9' width='20' height='8' rx='2' fill='white'/><rect x='64' y='3' width='8' height='20' rx='2' fill='white'/><rect x='60' y='11' width='16' height='4' rx='1.5' fill='%23003D8F'/><rect x='66' y='5' width='4' height='16' rx='1.5' fill='%23003D8F'/><circle cx='82' cy='66' r='18' fill='%23276749'/><polyline points='73,66 80,74 92,56' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/></svg>" type="image/svg+xml">
     <style>
-
-      *, *::before, *::after {
-        box-sizing: border-box;
-      }
-
-      * {
-        margin: 0;
-      }
-
-      html {
-        font-size: 16px;
-      }
+      * , *::before, *::after { box-sizing: border-box; }
+      * { margin: 0; }
+      html { font-size: 16px; }
 
       body {
-        background: #FFF;
-        color: #261B23;
+        background: #f7f8fa;
+        color: #1a2332;
         display: grid;
-        font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Aptos, Roboto, "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
-        font-size: clamp(1rem, 2.5vw, 2rem);
-        -webkit-font-smoothing: antialiased;
-        font-style: normal;
-        font-weight: 400;
-        letter-spacing: -0.0025em;
-        line-height: 1.4;
+        font-family: 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Roboto, "Segoe UI", Helvetica, Arial, sans-serif;
         min-height: 100dvh;
         place-items: center;
-        text-rendering: optimizeLegibility;
-        -webkit-text-size-adjust: 100%;
-      }
-
-      #error-description {
-        fill: #d30001;
-      }
-
-      #error-id {
-        fill: #f0eff0;
-      }
-
-      @media (prefers-color-scheme: dark) {
-        body {
-          background: #101010;
-          color: #e0e0e0;
-        }
-
-        #error-description {
-          fill: #FF6161;
-        }
-
-        #error-id {
-          fill: #2c2c2c;
-        }
-      }
-
-      a {
-        color: inherit;
-        font-weight: 700;
-        text-decoration: underline;
-        text-underline-offset: 0.0925em;
-      }
-
-      b, strong {
-        font-weight: 700;
-      }
-
-      i, em {
-        font-style: italic;
+        -webkit-font-smoothing: antialiased;
+        padding: 1.5rem;
       }
 
       main {
+        background: #ffffff;
+        border: 1px solid #dde3ec;
+        border-radius: 16px;
+        box-shadow: 0 10px 30px rgba(26, 35, 50, 0.06);
         display: grid;
-        gap: 1em;
-        padding: 2em;
-        place-items: center;
+        gap: 1.25rem;
+        max-width: 28rem;
+        padding: 2.5rem 2rem;
         text-align: center;
-      }
-
-      main header {
-        width: min(100%, 12em);
-      }
-
-      main header svg {
-        height: auto;
-        max-width: 100%;
         width: 100%;
       }
 
-      main article {
-        width: min(100%, 30em);
+      .brand {
+        align-items: center;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        justify-content: center;
       }
 
-      main article p {
-        font-size: 75%;
+      .brand svg { height: 52px; width: auto; }
+
+      .brand .wordmark { line-height: 1.2; }
+
+      .brand .wordmark span { display: block; }
+
+      .brand .wordmark .line1 {
+        color: #003D8F;
+        font-size: 1.0625rem;
+        font-weight: 700;
+        letter-spacing: -0.01em;
       }
 
-      main article br {
-        display: none;
-
-        @media(min-width: 48em) {
-          display: inline;
-        }
+      .brand .wordmark .line2 {
+        color: #276749;
+        font-size: 0.6875rem;
+        font-weight: 600;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
       }
 
+      .code {
+        color: #8496ac;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        font-size: 1.375rem;
+        font-weight: 700;
+        line-height: 1.3;
+      }
+
+      p {
+        color: #4a5568;
+        font-size: 0.9375rem;
+        line-height: 1.5;
+      }
+
+      a.button {
+        background: #003D8F;
+        border-radius: 8px;
+        color: #ffffff;
+        display: inline-block;
+        font-size: 0.9375rem;
+        font-weight: 600;
+        padding: 0.75rem 1.5rem;
+        text-decoration: none;
+      }
+
+      a.button:hover { background: #002a6b; }
+
+      @media (prefers-color-scheme: dark) {
+        body { background: #101418; color: #e6e9ee; }
+        main { background: #171c22; border-color: #2a3139; box-shadow: none; }
+        p { color: #aab4c0; }
+        .code { color: #7c8a9a; }
+      }
     </style>
-
   </head>
 
   <body>
-
-    <!-- This file lives in public/404.html -->
-
     <main>
-      <header>
-        <svg height="172" viewBox="0 0 480 172" width="480" xmlns="http://www.w3.org/2000/svg"><path d="m124.48 3.00509-45.6889 100.02991h26.2239v-28.1168h38.119v28.1168h21.628v35.145h-21.628v30.82h-37.308v-30.82h-72.1833v-31.901l50.2851-103.27391zm115.583 168.69891c-40.822 0-64.884-35.146-64.884-85.7015 0-50.5554 24.062-85.700907 64.884-85.700907 40.823 0 64.884 35.145507 64.884 85.700907 0 50.5555-24.061 85.7015-64.884 85.7015zm0-133.2831c-17.572 0-22.709 21.8984-22.709 47.5816 0 25.6835 5.137 47.5815 22.709 47.5815 17.303 0 22.71-21.898 22.71-47.5815 0-25.6832-5.407-47.5816-22.71-47.5816zm165.328-35.41581-45.689 100.02991h26.224v-28.1168h38.119v28.1168h21.628v35.145h-21.628v30.82h-37.308v-30.82h-72.184v-31.901l50.285-103.27391z" id="error-id"/><path d="m157.758 68.9967v34.0033h-7.199l-14.233-19.8814v19.8814h-8.584v-34.0033h8.307l13.125 18.7184v-18.7184zm28.454 21.5428c0 7.6978-5.15 13.0145-12.737 13.0145-7.532 0-12.738-5.3167-12.738-13.0145s5.206-13.0143 12.738-13.0143c7.587 0 12.737 5.3165 12.737 13.0143zm-8.528 0c0-3.4336-1.496-5.8703-4.209-5.8703-2.659 0-4.154 2.4367-4.154 5.8703s1.495 5.8149 4.154 5.8149c2.713 0 4.209-2.3813 4.209-5.8149zm13.184 3.8766v-9.5807h-3.655v-6.7564h3.655v-6.8671h8.584v6.8671h5.205v6.7564h-5.205v8.307c0 1.9383.941 2.769 2.658 2.769.941 0 1.994-.2216 2.769-.5538v7.3654c-.997.443-2.88.775-4.818.775-5.87 0-9.193-2.769-9.193-9.0819zm37.027 8.5839h-8.806v-34.0033h23.924v7.6978h-15.118v6.7564h13.9v7.5316h-13.9zm41.876-12.4605c0 7.6978-5.15 13.0145-12.737 13.0145-7.532 0-12.738-5.3167-12.738-13.0145s5.206-13.0143 12.738-13.0143c7.587 0 12.737 5.3165 12.737 13.0143zm-8.529 0c0-3.4336-1.495-5.8703-4.208-5.8703-2.659 0-4.154 2.4367-4.154 5.8703s1.495 5.8149 4.154 5.8149c2.713 0 4.208-2.3813 4.208-5.8149zm35.337-12.4605v24.921h-8.695v-2.16c-1.329 1.551-3.821 2.714-6.646 2.714-5.482 0-8.75-3.5999-8.75-9.1379v-16.3371h8.64v14.288c0 2.1045.997 3.5997 3.212 3.5997 1.606 0 3.101-1.0522 3.544-2.769v-15.1187zm4.076 24.921v-24.921h8.694v2.1598c1.385-1.5506 3.822-2.7136 6.701-2.7136 5.538 0 8.806 3.5997 8.806 9.1377v16.3371h-8.639v-14.2327c0-2.049-1.053-3.5443-3.268-3.5443-1.717 0-3.156.9969-3.6 2.7136v15.0634zm44.113 0v-1.994c-1.163 1.329-3.6 2.548-6.147 2.548-7.2 0-11.132-5.8151-11.132-13.0145s3.932-13.0143 11.132-13.0143c2.547 0 4.984 1.2184 6.147 2.5475v-13.0697h8.695v35.997zm0-9.1931v-6.5902c-.665-1.3291-2.16-2.326-3.821-2.326-2.991 0-4.763 2.4368-4.763 5.6488s1.772 5.5934 4.763 5.5934c1.717 0 3.156-.9415 3.821-2.326z" id="error-description"/></svg>
-      </header>
-      <article>
-        <p><strong>The page you were looking for doesn't exist.</strong> You may have mistyped the address or the page may have moved. If you're the application owner check the logs for more information.</p>
-      </article>
+      <div class="brand">
+        <svg viewBox="0 0 100 130" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="14" y="0" width="72" height="90" rx="8" fill="#e8f0fb" stroke="#003D8F" stroke-width="1.5"/>
+          <path d="M68 0 L86 18 L68 18 Z" fill="#003D8F" opacity="0.25"/>
+          <path d="M68 0 L86 18 L68 18 Z" fill="none" stroke="#003D8F" stroke-width="1.5"/>
+          <text x="50" y="36" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="20" font-weight="700" fill="#003D8F">€</text>
+          <rect x="22" y="46" width="52" height="3" rx="1.5" fill="#003D8F" opacity="0.2"/>
+          <rect x="22" y="54" width="38" height="3" rx="1.5" fill="#003D8F" opacity="0.2"/>
+          <rect x="22" y="62" width="46" height="3" rx="1.5" fill="#003D8F" opacity="0.2"/>
+          <rect x="22" y="70" width="30" height="3" rx="1.5" fill="#003D8F" opacity="0.2"/>
+          <path d="M2 32 Q2 72 22 80 Q44 88 52 112" fill="none" stroke="#003D8F" stroke-width="4" stroke-linecap="round"/>
+          <path d="M2 32 Q-4 20 -2 12" fill="none" stroke="#003D8F" stroke-width="3" stroke-linecap="round"/>
+          <path d="M2 32 Q8 20 10 12" fill="none" stroke="#003D8F" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="-2" cy="10" r="4" fill="#003D8F"/>
+          <circle cx="10" cy="10" r="4" fill="#003D8F"/>
+          <circle cx="52" cy="116" r="12" fill="#003D8F"/>
+          <circle cx="52" cy="116" r="8" fill="#e8f0fb"/>
+          <circle cx="52" cy="116" r="3.5" fill="#003D8F" opacity="0.4"/>
+          <rect x="70" y="15" width="28" height="10" rx="3" fill="#003D8F"/>
+          <rect x="79" y="6" width="10" height="28" rx="3" fill="#003D8F"/>
+          <rect x="72" y="17" width="24" height="6" rx="2" fill="white"/>
+          <rect x="81" y="8" width="6" height="24" rx="2" fill="white"/>
+          <circle cx="82" cy="78" r="17" fill="#276749"/>
+          <polyline points="73,78 80,86 92,68" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="wordmark">
+          <span class="line1">Vérifie Paie</span>
+          <span class="line2">Soignant</span>
+        </span>
+      </div>
+
+      <div>
+        <p class="code">Erreur 404</p>
+        <h1>Cette page n'existe pas</h1>
+        <p>Le lien suivi est incorrect ou la page a été déplacée.</p>
+      </div>
+
+      <a class="button" href="/">Retour à l'accueil</a>
     </main>
-
   </body>
-
 </html>

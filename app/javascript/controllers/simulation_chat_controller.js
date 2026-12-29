@@ -124,9 +124,11 @@ export default class extends Controller {
       }
 
       if (skippedAny) this._pushProfileRecap()
+      this._runScript(firstMonthlyIndex)
+      return
     }
 
-    this._runScript(firstMonthlyIndex)
+    this._runScript(0)
   }
 
   _pushProfileRecap() {

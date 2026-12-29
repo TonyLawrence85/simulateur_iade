@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_20_000004) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_000001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -203,8 +203,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_20_000004) do
     t.string "statut"
     t.decimal "taux_pas"
     t.string "type_cycle"
+    t.string "type_navigo", default: "mensuel"
     t.datetime "updated_at", null: false
+    t.string "wt1_a_abonnement"
     t.decimal "wt1_montant"
+    t.string "wt1_nuit_eligible"
+    t.string "wt1_zones"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
   end

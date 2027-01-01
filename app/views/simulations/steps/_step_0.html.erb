@@ -17,8 +17,8 @@
         <%= f.label :mois_paie, class: "field-label" do %>
           Mois et année de paie <span class="req">*</span>
         <% end %>
-        <%= f.month_field :mois_paie, value: mois_defaut, required: true, max: Date.today.strftime("%Y-%m"), data: { simulation_target: "moisPaie", action: "change->simulation#updateDates change->simulation#updateAbsences" } %>
-        <span class="field-hint">Ex : 2026-04 = bulletin d'avril 2026. Le mois en cours ou passé uniquement : un bulletin futur n'existe pas encore.</span>
+        <%= f.month_field :mois_paie, value: mois_defaut, required: true, data: { simulation_target: "moisPaie", action: "change->simulation#updateDates change->simulation#updateAbsences" } %>
+        <span class="field-hint">Ex : 2026-04 = bulletin d'avril 2026</span>
       </div>
 
       <div class="field-group">

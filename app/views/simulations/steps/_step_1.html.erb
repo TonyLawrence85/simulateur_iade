@@ -38,7 +38,7 @@
         <%= f.label :grade, class: "field-label" do %>
           Grade <span class="req">*</span>
         <% end %>
-        <%= f.select :grade, [], { selected: @simulation.grade }, required: true,
+        <%= f.select :grade, grade_options_for(@simulation.profession || "iade"), { selected: @simulation.grade }, required: true,
               data: { action: "change->simulation#gradeChanged", simulation_target: "gradeSelect" } %> <%# herb:disable all %>
       </div>
 

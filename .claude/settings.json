@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(heroku run --app iade-simulateur-paie \"bin/rails db:migrate\" 2>&1)"
+    ]
+  }
+}
